@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ name }} — shared on StudyDesk</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body class="plain">
+<header><div class="brand">Study<span>Desk</span></div><span class="muted tiny">Shared project (read only)</span><a class="btn small" href="/">Open StudyDesk</a></header>
+<div class="page">
+  <h1>{{ name }}</h1>
+  <h2>Papers</h2>
+  {% for x in papers %}
+  <div class="card">
+    <h3>{{ x.p.title }}</h3>
+    <div class="meta">{{ x.authors or "Unknown author" }} · {{ x.p.year or "n.d." }}{% if x.p.venue %} · {{ x.p.venue }}{% endif %}</div>
+    <p class="abs">{% for t, key in x.sents %}{% if key %}<span class="key">{{ t }}</span> {% else %}{{ t }} {% endif %}{% else %}<span class="muted">No abstract available.</span>{% endfor %}</p>
+    <div class="row">
+      {% if x.p.pdf %}<a class="btn small" href="{{ x.p.pdf }}" rel="noopener noreferrer nofollow" target="_blank">Free full text ↗</a>{% endif %}
+      {% if x.p.url %}<a class="btn small" href="{{ x.p.url }}" rel="noopener noreferrer nofollow" target="_blank">Publisher page ↗</a>{% endif %}
+    </div>
+    <div class="cite"><strong>APA</strong><pre>{{ x.apa }}</pre></div>
+  </div>
+  {% else %}<p class="muted">No papers pinned.</p>{% endfor %}
+  <h2>Images</h2>
+  {% for x in images %}
+  <figure>
+    <img src="{{ x.im.thumb }}" alt="{{ x.im.title }}" referrerpolicy="no-referrer">
+    <figcaption>{{ x.credit }}</figcaption>
+  </figure>
+  {% else %}<p class="muted">No images pinned.</p>{% endfor %}
+  <h2>Flashcards</h2>
+  {% for c in cards %}<div class="card"><b>{{ c.f }}</b><div class="muted">{{ c.b }}</div></div>{% else %}<p class="muted">No flashcards.</p>{% endfor %}
+  {% if notes %}<h2>Notes</h2><pre class="cite">{{ notes }}</pre>{% endif %}
+  <p class="tiny muted">Built from open sources. Citations are made automatically, so check them against your style guide. Check each image's license on its source page.</p>
+</div>
+</body>
+</html>

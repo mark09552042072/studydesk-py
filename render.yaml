@@ -1,0 +1,18 @@
+# Optional Render Blueprint. You can also create the web service by hand (see README).
+services:
+  - type: web
+    name: studydesk
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /healthz
+    envVars:
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: CONTACT_EMAIL
+        sync: false

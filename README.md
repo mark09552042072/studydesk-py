@@ -1,0 +1,102 @@
+# StudyDesk
+
+**A research workspace for students: search real papers and free-to-use images side by side, read with key sentences marked, cite in one click, and keep your work in projects you can open on any device. No AI-written content.**
+
+Built for Cosmo Hacks 2026 (student life theme). Python (Flask) + SQL (PostgreSQL on Supabase), plain JavaScript front end.
+
+> Division, team and demo video: see the Devpost page.
+
+## The problem
+
+*(Replace this with your own words and your own evidence, for example what you saw classmates struggle with. Keep it to one specific problem for one group of people, such as: students writing a research paper lose time hopping between a search engine, a PDF, an image site and a citation tool, and often cite images without the right credit.)*
+
+## What it does
+
+- **One search, four open sources.** Papers from OpenAlex and Crossref, images from Wikimedia Commons and the NASA Image and Video Library. The server merges duplicates and keeps working if one source is down (it says which one).
+- **Three-pane workspace** (tabs on a phone): results and reader on the left, images / citation graph / pinned items top-right, notes and tools bottom-right.
+- **Key-sentence highlighter** (fixed wording rules, no AI), **APA 7 / MLA 9 / Chicago / BibTeX** citations, and a **credit line** for every image with license filters and landscape/portrait filters.
+- **Citation graph** from OpenAlex's referenced and related works. Click a circle to read that paper while the graph stays.
+- **Study tools:** notes that add "(Author, Year)" on paste, flashcards with quiz mode, timer, unit converter, grade calculator and study-hours splitter.
+- **Accounts (optional).** Username and password only, no email. Projects, pins, notes and flashcards are saved in the database and open on any device. Without an account everything stays in the browser.
+- **Share by link.** A read-only page of a project's pinned papers, images and flashcards. Notes only if the owner ticks the box. The owner's name is never shown.
+- **Study pack (.zip).** `index.html` (summaries, images, flashcards, works cited) that opens offline, plus `works_cited.txt`, `references.bib`, `image_credits.txt`, `notes.txt` and the downloaded images.
+- **Search history** (per account, can be deleted) and **news announcements** (posted by the admin).
+
+## Where Python and SQL are used
+
+| Part | What it does |
+|---|---|
+| `upstream.py` | Calls the four sources in parallel, cleans their data (strips HTML, merges duplicates), caches answers for an hour. |
+| `db.py`, `schema.sql` | One SQL dialect that runs on PostgreSQL and SQLite. Tables: users, projects, pinned_papers, pinned_images, flashcards, search_history, search_cache, news, rate_events. |
+| `auth.py` | Accounts, password hashing, CSRF token, login limits. |
+| `api.py` | Search, graph, projects (partial saves), share, history, news. |
+| `pack.py` | Builds the zip; downloads images only from two allowed hosts. |
+| `cite.py`, `highlight.py` | Citation formatting and sentence picking (same rules as the browser code). |
+
+## Relationship to earlier work (disclosure)
+
+The author also made **Sturch**, an academic paper search site, which was submitted to a different hackathon. StudyDesk is a separate project that was started on 26 December 2026, inside the Cosmo Hacks building window. It is a new code base: no Sturch files were copied. The overlap is the idea of searching OpenAlex and Crossref for papers. What is new here: image search with licenses and credit lines, the citation graph, the project workspace and tools, share links, the study pack, accounts and cloud-saved projects. The commit history shows this.
+
+## Declaration of AI use
+
+**In the product:** nothing is written or summarized by AI. Papers, abstracts, images and credits come from the sources above. The highlighter, citations and tools are fixed rules in the code.
+
+**In building it:** AI assistants (including Claude by Anthropic) helped write and test the code and this README. The author chose what to build, runs and reviews the code and is responsible for it. *(Edit this paragraph so it says exactly what you used AI for and what you wrote or changed yourself.)*
+
+## Run it on your computer
+
+```bash
+pip install -r requirements.txt
+cp .env.example .env        # then edit; never commit .env
+export STUDYDESK_DEBUG=1 FLASK_SECRET_KEY=anything-long-for-local-testing
+python3 -m flask --app app run
+```
+
+With no `DATABASE_URL` it uses a local SQLite file (`studydesk.db`).
+
+## Deploy (Render + Supabase)
+
+1. **Supabase:** create a project. Click **Connect** and copy a **pooler** connection string (Session or Transaction pooler). Render may not reach Supabase's direct address because that one can be IPv6 only, so use the pooler string. Put your database password in it (if it has symbols, URL-encode them).
+2. **Render:** New → Web Service → connect the GitHub repo.
+   - Build command: `pip install -r requirements.txt`
+   - Start command: `gunicorn app:app --workers 2 --threads 4 --timeout 60`
+   - Environment variables: `DATABASE_URL` (the string above), `FLASK_SECRET_KEY` (a long random value), `ADMIN_USERNAME` (the username you will register to post news), optional `CONTACT_EMAIL` (identifies your traffic politely to OpenAlex and Crossref; keep it out of the repo).
+3. The tables are created automatically on first start. You can also run `python manage.py init-db`.
+4. Open the site, create the admin account with the same username as `ADMIN_USERNAME`, and post a news item.
+
+## Security notes
+
+- Passwords are hashed (Werkzeug). Only a username is stored, no email.
+- CSRF token on every change; login and sign-up are rate limited in the database; searches and zips are rate limited too.
+- Strict Content-Security-Policy: no inline scripts or styles, images only from the two image hosts.
+- All outside text is shown as text, never as HTML.
+- Every project route checks the owner. Share links are random and can be turned off.
+- The zip builder only fetches `https` images from `upload.wikimedia.org` and `images-assets.nasa.gov` and refuses redirects.
+- Row level security is switched on for every table so Supabase's public API cannot read them.
+- Delete account removes all of a user's data.
+
+## Tests
+
+```bash
+python3 -m pytest tests -q                 # 31 server tests, fake outside services
+SQL_LOG=/tmp/sql.log python3 -m pytest tests -q && python3 tests/pg_check.py /tmp/sql.log "psql -h HOST -U USER"   # asks real PostgreSQL to parse every statement
+node tests/e2e.js                          # 47 browser checks (needs Playwright); starts the app with fake outside services
+```
+
+## Honest limits
+
+- Needs internet. Results depend on OpenAlex, Crossref, Wikimedia and NASA. Some papers have no abstract.
+- Scholarly records are not checked for peer review, so the app never says "peer-reviewed".
+- Image licenses come from Wikimedia metadata and can be wrong. Always open the source page before you publish an image.
+- Citations are built automatically from paper data. Check them against your style guide.
+- No password reset (no email is stored). Free hosting sleeps when idle, so the first visit can be slow.
+- Each request opens its own database connection. That is fine for a school project, not for thousands of users.
+- Not yet verified here: the PostgreSQL driver path with Supabase, the Render deploy, and the live outside services. The tests use fake responses.
+
+## Data sources
+
+[OpenAlex](https://openalex.org), [Crossref](https://www.crossref.org), [Wikimedia Commons](https://commons.wikimedia.org), [NASA Image and Video Library](https://images.nasa.gov). None of them is affiliated with this project.
+
+## Author
+
+*Your name, school, year.*

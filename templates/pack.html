@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ project.name }} — study pack</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:760px;margin:auto;padding:16px;color:#1f2328}.m{color:#5f6670;font-size:14px}.c{border:1px solid #ddd;border-radius:8px;padding:8px 12px;margin:8px 0}mark{background:#fff1a8}img{max-width:100%}pre{white-space:pre-wrap;background:#f4f1ea;padding:8px;border-radius:6px}#fc{border:1px solid #bbb;border-radius:10px;min-height:90px;padding:14px;cursor:pointer;text-align:center;font-size:18px}</style></head>
+<body>
+<h1>{{ project.name }}</h1>
+<p class="m">Study pack made {{ made }} with StudyDesk. Works offline. Check every source and your style guide before you submit.</p>
+<h2>Reading summaries</h2>
+{% for s in summaries %}<div class="c"><h3>{{ s.p.title }}</h3><p class="m">{{ s.authors or "Unknown author" }} · {{ s.p.year or "n.d." }}{% if s.p.venue %} · {{ s.p.venue }}{% endif %}</p>
+<p>{% for t, key in s.sents %}{% if key %}<mark>{{ t }}</mark> {% else %}{{ t }} {% endif %}{% else %}<i>No abstract available.</i>{% endfor %}</p></div>
+{% else %}<p>No pinned papers.</p>{% endfor %}
+<h2>Images</h2>
+{% for i in images %}<figure>{% if i.file %}<img alt="{{ i.title }}" src="{{ i.file }}">{% else %}<p class="m">[Image not saved offline. See the source link in the credit.]</p>{% endif %}<figcaption>{{ i.credit }}</figcaption></figure>
+{% else %}<p>No pinned images.</p>{% endfor %}
+<h2>Notes</h2><pre>{{ project.notes or "(empty)" }}</pre>
+<h2>Flashcards</h2>
+{% if cards %}<div id="fc"></div><p><button id="nx">Next card</button> <button id="sh">Shuffle</button></p>{% else %}<p>No flashcards.</p>{% endif %}
+<h2>Works Cited (APA, A to Z)</h2>
+<ol>{% for c in cited %}<li>{{ c }}</li>{% endfor %}</ol>
+{% if cards %}<script>var C={{ cards|tojson }},i=0,b=false,f=document.getElementById('fc');function r(){f.textContent=b?C[i].b:C[i].f}
+document.getElementById('nx').onclick=function(){i=(i+1)%C.length;b=false;r()};
+document.getElementById('sh').onclick=function(){for(var k=C.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1));var t=C[k];C[k]=C[j];C[j]=t}i=0;b=false;r()};
+f.onclick=function(){b=!b;r()};r();</script>{% endif %}
+</body></html>

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyDesk — research workspace for students</title>
+<meta name="description" content="Search real papers and free-to-use images in one place, read with key sentences highlighted, cite in one click, and keep your notes. No AI-written content.">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<header>
+  <div class="brand">Study<span>Desk</span></div>
+  <form id="sform" role="search">
+    <label class="sr" for="q">Search papers and images</label>
+    <input id="q" type="search" placeholder="Search a topic, e.g. coral bleaching" autocomplete="off" maxlength="200">
+    <button class="btn primary" type="submit">Search</button>
+  </form>
+  <div class="proj">
+    <label class="sr" for="projSel">Project board</label>
+    <select id="projSel"></select>
+    <button class="btn small" id="newProj" type="button" title="New project board">＋</button>
+    <button class="btn small" id="packBtn" type="button" title="Download an offline study pack">⬇ Study pack</button>
+    <span id="saveState" role="status"></span>
+    <button class="btn small" id="authBtn" type="button">Log in</button>
+  </div>
+</header>
+
+<main id="main" data-view="read">
+  <section class="pane" id="pRead" aria-label="Reader and discovery">
+    <div class="hd">
+      <div class="tabs" role="tablist" aria-label="Left pane">
+        <button class="tab" role="tab" id="tabRes" aria-selected="true">Results</button>
+        <button class="tab" role="tab" id="tabDoc" aria-selected="false">Reader</button>
+        <button class="tab" role="tab" id="tabHist" aria-selected="false">History</button>
+        <button class="tab" role="tab" id="tabNews" aria-selected="false">News</button>
+      </div>
+      <span class="grow"></span>
+      <span class="tiny muted" id="resCount"></span>
+    </div>
+    <div class="bd" id="readBody">
+      <div id="resView">
+        <div id="paperStatus" class="status" hidden></div>
+        <div class="filters" id="paperFilters" hidden>
+          <label><input type="checkbox" id="oaOnly"> Free full text only</label>
+          <label>Sort <select id="sortBy"><option value="rel">Best match</option><option value="cit">Most cited</option><option value="new">Newest</option></select></label>
+        </div>
+        <div id="paperList"><div class="empty">Search a topic above. You will get real papers on the left and free-to-use images on the right.</div></div>
+      </div>
+      <div id="docView" hidden></div>
+      <div id="histView" hidden></div>
+      <div id="newsView" hidden></div>
+    </div>
+  </section>
+
+  <section class="pane" id="pVisual" aria-label="Visual canvas">
+    <div class="hd">
+      <div class="tabs" role="tablist" aria-label="Visual canvas">
+        <button class="tab" role="tab" data-vt="images" aria-selected="true">Images</button>
+        <button class="tab" role="tab" data-vt="graph" aria-selected="false">Graph</button>
+        <button class="tab" role="tab" data-vt="pins" aria-selected="false">Pinned</button>
+      </div>
+    </div>
+    <div class="bd" id="visBody">
+      <div id="vt-images">
+        <div id="imgStatus" class="status" hidden></div>
+        <div class="filters" id="imgFilters" hidden>
+          <label>License <select id="licSel"><option value="all">All</option><option value="PD">Public domain</option><option value="BY">CC BY</option><option value="BY-SA">CC BY-SA</option></select></label>
+          <label>Shape <select id="oriSel"><option value="all">Any</option><option value="land">Landscape (slides)</option><option value="port">Portrait (reports)</option></select></label>
+        </div>
+        <div id="imgViewer"></div>
+        <div class="grid" id="imgGrid"></div>
+        <div class="empty" id="imgEmpty">Image results appear here.</div>
+      </div>
+      <div id="vt-graph" hidden>
+        <div class="empty" id="graphEmpty">Open a paper, then press “Show graph”.</div>
+        <div id="graphWrap" hidden>
+          <div id="graphStatus" class="status" hidden></div>
+          <svg id="graphSvg" viewBox="0 0 600 360" role="img" aria-label="Citation graph"></svg>
+          <div class="legend"><span><i class="dot dot-ref"></i>Cited by this paper</span><span><i class="dot dot-rel"></i>Related</span><span><i class="dot dot-this"></i>This paper</span></div>
+          <div class="tiny muted" id="graphCap">Click a circle to read that paper. The graph stays here.</div>
+        </div>
+      </div>
+      <div id="vt-pins" hidden></div>
+    </div>
+  </section>
+
+  <section class="pane" id="pTools" aria-label="Study tools">
+    <div class="hd">
+      <div class="tabs" role="tablist" aria-label="Study tools">
+        <button class="tab" role="tab" data-tl="notes" aria-selected="true">Notes</button>
+        <button class="tab" role="tab" data-tl="cards" aria-selected="false">Flashcards</button>
+        <button class="tab" role="tab" data-tl="timer" aria-selected="false">Timer</button>
+        <button class="tab" role="tab" data-tl="units" aria-selected="false">Units</button>
+        <button class="tab" role="tab" data-tl="grades" aria-selected="false">Grades</button>
+      </div>
+    </div>
+    <div class="bd">
+      <div class="tool on" id="tl-notes">
+        <label for="notes">Scratchpad</label>
+        <textarea id="notes" placeholder="Type notes. Pasted text gets the open paper's author and year added."></textarea>
+        <div class="row">
+          <label class="nomargin"><input type="checkbox" id="autoSrc" checked> Add source when I paste</label>
+          <button class="btn small" id="addQuote" type="button">Add selected text as quote</button>
+          <button class="btn small" id="copyNotes" type="button">Copy notes</button>
+        </div>
+        <div class="tiny muted" id="notesMsg"></div>
+      </div>
+
+      <div class="tool" id="tl-cards">
+        <div id="cardMake">
+          <div class="cols"><div><label for="cf">Front</label><input type="text" id="cf" maxlength="300"></div><div><label for="cb">Back</label><input type="text" id="cb" maxlength="500"></div></div>
+          <div class="row"><button class="btn small primary" id="cardAdd" type="button">Add card</button>
+          <button class="btn small" id="cardSel" type="button">Front = selected text</button>
+          <span class="tiny muted" id="cardCount"></span></div>
+        </div>
+        <div id="quiz" class="out"><div class="empty pad8">No cards yet.</div></div>
+        <div class="row"><button class="btn small" id="quizStart" type="button">Quiz mode</button><button class="btn small" id="cardList" type="button">Show all cards</button></div>
+        <div id="cardsAll"></div>
+      </div>
+
+      <div class="tool" id="tl-timer">
+        <label for="goal">Goal for this session</label>
+        <input type="text" id="goal" maxlength="120" placeholder="e.g. read 3 papers on coral bleaching">
+        <div class="big" id="clock" aria-live="off">25:00</div>
+        <div class="row">
+          <button class="btn small primary" id="tStart" type="button">Start</button>
+          <button class="btn small" id="tPause" type="button">Pause</button>
+          <button class="btn small" id="tReset" type="button">Reset</button>
+          <select id="tMode" aria-label="Timer mode"><option value="25">Focus 25 min</option><option value="5">Break 5 min</option><option value="15">Long break 15 min</option></select>
+        </div>
+        <div class="tiny muted" id="tInfo"></div>
+      </div>
+
+      <div class="tool" id="tl-units">
+        <div class="cols"><div><label for="uCat">Type</label><select id="uCat"></select></div></div>
+        <div class="cols">
+          <div><label for="uVal">Value</label><input type="number" id="uVal" value="1" step="any"></div>
+          <div><label for="uFrom">From</label><select id="uFrom"></select></div>
+          <div><label for="uTo">To</label><select id="uTo"></select></div>
+        </div>
+        <div class="out"><div class="big" id="uOut">—</div><div class="tiny muted" id="uNote"></div></div>
+      </div>
+
+      <div class="tool" id="tl-grades">
+        <table class="g" id="gTable"><thead><tr><th>Item</th><th>Score %</th><th>Weight %</th><th></th></tr></thead><tbody></tbody></table>
+        <div class="row"><button class="btn small" id="gAdd" type="button">Add row</button></div>
+        <div class="out" id="gOut"></div>
+        <label for="gTarget">Target for the whole course (%)</label>
+        <div class="cols"><input type="number" id="gTarget" value="75" min="0" max="100"><div class="tiny muted" id="gNeed"></div></div>
+        <label for="hTotal">Study hours this week</label>
+        <div class="cols"><input type="number" id="hTotal" value="10" min="0" step="0.5"><div class="tiny muted">split by how hard each subject feels (1 to 5)</div></div>
+        <table class="g" id="hTable"><tbody></tbody></table>
+        <div class="row"><button class="btn small" id="hAdd" type="button">Add subject</button></div>
+        <div class="out" id="hOut"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav id="mobnav" aria-label="Panes">
+  <button data-v="read" aria-selected="true">Read</button>
+  <button data-v="visual" aria-selected="false">Visuals</button>
+  <button data-v="tools" aria-selected="false">Tools</button>
+</nav>
+<footer>Papers: OpenAlex and Crossref. Images: Wikimedia Commons and NASA. StudyDesk writes nothing for you: no AI-generated text. Check every source and your style guide before you submit. Without an account your work stays in this browser; with an account it is saved on our database.</footer>
+
+<dialog id="authDlg" aria-labelledby="authTitle">
+  <form id="authForm" method="dialog">
+    <h2 id="authTitle">Log in</h2>
+    <label for="auUser">Username (a-z, 0-9, _)</label>
+    <input id="auUser" autocomplete="username" maxlength="24" required>
+    <label for="auPass">Password (8 or more characters)</label>
+    <input id="auPass" type="password" autocomplete="current-password" maxlength="128" required>
+    <div class="formerr" id="auErr" role="alert"></div>
+    <div class="tiny muted">We store only your username and a scrambled copy of your password. No email. There is no password reset, so remember it.</div>
+    <div class="row">
+      <button class="btn primary" id="auLogin" type="submit">Log in</button>
+      <button class="btn" id="auReg" type="button">Create account</button>
+      <button class="btn" id="auCancel" type="button">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="acctDlg" aria-labelledby="acctTitle">
+  <h2 id="acctTitle">Account</h2>
+  <div id="acctName" class="muted"></div>
+  <div class="row"><button class="btn" id="acLogout" type="button">Log out</button><button class="btn" id="acClose" type="button">Close</button></div>
+  <hr>
+  <div class="tiny muted">Delete account: removes your projects, pins, flashcards and history from our database for good.</div>
+  <label for="acPass" class="tiny">Type your password to confirm</label>
+  <input id="acPass" type="password" autocomplete="current-password">
+  <div class="formerr" id="acErr" role="alert"></div>
+  <button class="btn" id="acDelete" type="button">Delete my account</button>
+</dialog>
+
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
