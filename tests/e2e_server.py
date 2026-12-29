@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-os.environ.update(STUDYDESK_DEBUG="1", STUDYDESK_NO_AUTOAPP="1", ADMIN_USERNAME="boss", DATABASE_URL="sqlite:///" + tempfile.mkdtemp() + "/e2e.db")
+os.environ.update(STUDYDESK_DEBUG="1", STUDYDESK_NO_AUTOAPP="1", ADMIN_USERNAME="boss", LOGIN_ENABLED=os.environ.get("LOGIN_ENABLED", "1"), DATABASE_URL="sqlite:///" + tempfile.mkdtemp() + "/e2e.db")
 
 import app as appmod  # noqa: E402
 import pack  # noqa: E402

@@ -362,7 +362,7 @@ def test_news(new_client):
 # ---------- headers & errors ----------
 def test_headers_and_errors(new_client):
     c = new_client()
-    r = c.get("/")
+    r = c.get("/workspace")
     csp = r.headers["Content-Security-Policy"]
     assert r.status_code == 200 and "script-src 'self'" in csp and "'unsafe-inline'" not in csp and "frame-ancestors 'none'" in csp and r.headers["X-Content-Type-Options"] == "nosniff"
     html = r.get_data(as_text=True)
@@ -404,5 +404,42 @@ def test_home_page_and_assets(ctx):
     # Search tool is the first card, and the search page placeholder sends people to the workspace
     assert html.index('data-tool="search"') < html.index('data-tool="workspace"')
     r2 = c.get("/search?q=x&tab=images")
-    assert r2.status_code == 302 and r2.headers["Location"].endswith("/")
-    assert c.get("/").status_code == 200  # workspace untouched
+    assert r2.status_code == 302 and r2.headers["Location"].endswith("/workspace")
+    assert c.get("/workspace").status_code == 200  # workspace moved here, untouched
+
+
+def test_root_opens_home(ctx):
+    c = ctx.test_client()
+    r = c.get("/")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/home")
+
+
+def test_login_switched_off_by_default(tmp_path, monkeypatch):
+    import app as appmod
+    monkeypatch.delenv("LOGIN_ENABLED", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///" + str(tmp_path / "off.db"))
+    a = appmod.create_app()
+    c = a.test_client()
+    me = c.get("/api/me").get_json()
+    assert me["user"] is None
+    h = {"X-CSRF": me["csrf"]}
+    for path, body in (("/api/register", {"username": "maria", "password": "correct-horse-9"}), ("/api/login", {"username": "maria", "password": "x"})):
+        r = c.post(path, json=body, headers=h)
+        assert r.status_code == 403 and "switched off" in r.get_json()["error"]
+    assert c.delete("/api/me", json={"password": "x"}, headers=h).status_code == 403
+    # no buttons for it on either page, and guest features still work
+    for path in ("/home", "/workspace"):
+        html = c.get(path).get_data(as_text=True)
+        assert 'class="no-login"' in html
+    assert c.get("/api/projects").status_code == 401  # accounts-only API stays closed
+    with a.app_context():
+        import db
+        assert db.connect().one("SELECT COUNT(*) AS n FROM users")["n"] == 0
+
+
+def test_login_can_be_switched_back_on(ctx):
+    c = ctx.test_client()
+    me = c.get("/api/me").get_json()
+    r = c.post("/api/register", json={"username": "maria", "password": "correct-horse-9"}, headers={"X-CSRF": me["csrf"]})
+    assert r.status_code in (200, 201)
+    assert 'class="no-login"' not in c.get("/home").get_data(as_text=True)

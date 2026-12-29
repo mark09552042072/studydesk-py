@@ -40,6 +40,9 @@ def check_csrf():
 def current_user():
     if "user" in g:
         return g.user
+    if not current_app.config.get("LOGIN_ENABLED"):
+        g.user = None
+        return None
     uid = session.get("uid")
     g.user = db().one("SELECT id, username FROM users WHERE id = ?", (uid,)) if uid else None
     return g.user
@@ -69,6 +72,15 @@ def body():
 
 def public(u):
     return {"id": u["id"], "username": u["username"], "admin": is_admin(u)} if u else None
+
+
+@bp.before_app_request
+def login_gate():
+    """While LOGIN_ENABLED is not 1, nobody can register, log in or delete an account."""
+    if current_app.config.get("LOGIN_ENABLED"):
+        return
+    if request.path in ("/api/register", "/api/login") or (request.path == "/api/me" and request.method == "DELETE"):
+        abort(403, "Accounts are switched off for now. You can use StudyDesk without one.")
 
 
 @bp.before_app_request

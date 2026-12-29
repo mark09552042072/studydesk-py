@@ -7,7 +7,7 @@
 <meta name="description" content="Search real papers and free-to-use images in one place, read with key sentences highlighted, cite in one click, and keep your notes. No AI-written content.">
 <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
-<body>
+<body{% if not login_enabled %} class="no-login"{% endif %}>
 <header>
   <div class="brand">Study<span>Desk</span></div>
   <form id="sform" role="search">
@@ -180,7 +180,7 @@
   <button data-v="visual" aria-selected="false">Visuals</button>
   <button data-v="tools" aria-selected="false">Tools</button>
 </nav>
-<footer>Papers: OpenAlex and Crossref. Images: Wikimedia Commons and NASA. StudyDesk writes nothing for you: no AI-generated text. Check every source and your style guide before you submit. Without an account your work stays in this browser; with an account it is saved on our database.</footer>
+<footer>Papers: OpenAlex and Crossref. Images: Wikimedia Commons and NASA. StudyDesk writes nothing for you: no AI-generated text. Check every source and your style guide before you submit. {% if login_enabled %}Without an account your work stays in this browser; with an account it is saved on our database.{% else %}Your work is saved in this browser only.{% endif %}</footer>
 
 <dialog id="authDlg" aria-labelledby="authTitle">
   <form id="authForm" method="dialog">

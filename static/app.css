@@ -158,3 +158,6 @@ details.cite summary{cursor:pointer;font-weight:600}
 .fv label{flex:1;margin:0}
 .fv input{width:45%}
 .rate{display:flex;gap:6px;justify-content:center;margin-top:8px}
+
+/* login is switched off (LOGIN_ENABLED not 1) */
+.no-login #authBtn,.no-login #tabHist{display:none!important}

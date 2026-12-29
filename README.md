@@ -78,16 +78,21 @@ With no `DATABASE_URL` it uses a local SQLite file (`studydesk.db`).
 - Row level security is switched on for every table so Supabase's public API cannot read them.
 - Delete account removes all of a user's data.
 
+## Addresses and login switch
+- `/` opens the home page (`/home`). The workspace is at `/workspace`.
+- **Accounts are switched off by default.** The login code is still there. To turn login and sign-up back on, set `LOGIN_ENABLED=1` (in Render: Environment) and redeploy. While it is off, the server refuses register/login and all pages work as a guest (data stays in the browser).
+
 ## Home page (new)
-Open `/home`: pick a tool, search with an Articles/Images tab, see recent searches and pins, and choose one of three color themes (Warm paper, Dark navy, Fresh light) in light or dark. `/search` is a placeholder that opens the workspace until the new search page is built.
+The home page: pick a tool, search with an Articles/Images tab, see recent searches and pins, and choose one of three color themes (Warm paper, Dark navy, Fresh light) in light or dark. `/search` is a placeholder that opens the workspace until the new search page is built.
 
 ## Tests
 
 ```bash
-python3 -m pytest tests -q                 # 33 server tests, fake outside services
+python3 -m pytest tests -q                 # 36 server tests, fake outside services
 SQL_LOG=/tmp/sql.log python3 -m pytest tests -q && python3 tests/pg_check.py /tmp/sql.log "psql -h HOST -U USER"   # asks real PostgreSQL to parse every statement
 node tests/e2e.js                          # 72 browser checks (needs Playwright); starts the app with fake outside services
 node tests/e2e_home.js                     # 57 checks for the home page (themes, pins, phone layout)
+node tests/e2e_nologin.js                  # 10 checks with login switched off (the default)
 ```
 
 ## Honest limits

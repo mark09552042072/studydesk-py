@@ -187,3 +187,6 @@ footer .cp{padding:12px 8px}
 }
 @media(max-width:360px){.brand span{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* login is switched off (LOGIN_ENABLED not 1) */
+.no-login .loginbtn,.no-login #gwrap,.no-login #meWrap{display:none!important}

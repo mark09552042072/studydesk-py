@@ -63,8 +63,8 @@ const SHOT = process.env.SHOTS || '';
 
   // search goes to the search page with the tab
   await g.fill('#q', 'solar system'); await g.press('#q', 'Enter');
-  await g.waitForURL(u => u.pathname === '/' || u.pathname === '/search');
-  ok(g.url() === BASE + '/', 'placeholder search page opens the workspace (session 2 replaces it)');
+  await g.waitForURL(u => u.pathname === '/workspace');
+  ok(g.url() === BASE + '/workspace', 'placeholder search page opens the workspace (session 2 replaces it)');
   let link = await (async () => { await load(g); return g.$eval('.chip', e => e.getAttribute('href')); })();
   ok(link === '/search?q=coral%20bleaching', 'example chip link ' + link);
   await load(g); await g.fill('#q', ''); await g.press('#q', 'Enter'); ok(g.url().endsWith('/home'), 'empty search does nothing');

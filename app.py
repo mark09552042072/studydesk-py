@@ -32,7 +32,14 @@ def create_app():
                       PERMANENT_SESSION_LIFETIME=timedelta(days=30), MAX_CONTENT_LENGTH=2_000_000, JSON_SORT_KEYS=False)
     if os.environ.get("RENDER") or os.environ.get("TRUST_PROXY") == "1":
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    # Accounts are switched off unless LOGIN_ENABLED=1 (the code stays; only the door is closed).
+    app.config["LOGIN_ENABLED"] = os.environ.get("LOGIN_ENABLED") == "1"
     app.teardown_appcontext(database.close_db)
+
+    @app.context_processor
+    def flags():
+        return {"login_enabled": app.config["LOGIN_ENABLED"]}
+
     app.register_blueprint(auth.bp)
     app.register_blueprint(api.bp)
     if os.environ.get("STUDYDESK_SKIP_INIT") != "1":
@@ -51,7 +58,11 @@ def create_app():
         return r
 
     @app.get("/")
-    def index():
+    def root():
+        return redirect(url_for("home"))
+
+    @app.get("/workspace")
+    def workspace():
         return render_template("index.html")
 
     @app.get("/home")
@@ -61,7 +72,7 @@ def create_app():
     @app.get("/search")
     def search_page():
         # Placeholder until the new search page is built (session 2): opens the workspace.
-        return redirect(url_for("index"))
+        return redirect(url_for("workspace"))
 
     @app.get("/healthz")
     def healthz():

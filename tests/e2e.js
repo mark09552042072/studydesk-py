@@ -17,7 +17,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
     const p = await ctx.newPage(); p.errs = []; p.csp = [];
     p.on('pageerror', e => p.errs.push(e.message)); p.on('dialog', d => d.accept().catch(() => {}));
     p.on('console', m => { const t = m.text(); if (/content security policy|refused to/i.test(t)) p.csp.push(t); else if (m.type() === 'error' && !/favicon|404|401|403|409|429/.test(t)) p.errs.push(t); });
-    await p.goto(BASE); await p.waitForFunction(() => document.getElementById('saveState').textContent !== ''); return p;
+    await p.goto(BASE + '/workspace'); await p.waitForFunction(() => document.getElementById('saveState').textContent !== ''); return p;
   }
   const search = async (p, q) => { await p.fill('#q', q); await p.click('#sform button[type=submit]'); await p.waitForFunction(() => !document.getElementById('paperStatus').textContent.includes('Searching') && !document.getElementById('imgStatus').textContent.includes('Searching')); await p.waitForTimeout(150); };
   const saved = p => p.waitForFunction(() => document.getElementById('saveState').textContent === 'Saved ✓', null, { timeout: 8000 });
@@ -146,7 +146,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
   await n.click('#toolsCfg'); for (const t of ['Notes', 'Flashcards', 'Formulas', 'Grades']) await n.uncheck('#toolsPanel label:has-text("' + t + '") input').catch(() => {});
   ok((await n.$$eval('[data-tl]', b => b.filter(x => !x.hidden).length)) >= 1, 'at least one tool always stays');
   // timer shared between two tabs of the same browser
-  const ctx2 = await browser.newContext(); const t1 = await ctx2.newPage(), t2 = await ctx2.newPage(); await t1.goto(BASE); await t2.goto(BASE); await t1.click('[data-tl=timer]'); await t2.click('[data-tl=timer]');
+  const ctx2 = await browser.newContext(); const t1 = await ctx2.newPage(), t2 = await ctx2.newPage(); await t1.goto(BASE + '/workspace'); await t2.goto(BASE + '/workspace'); await t1.click('[data-tl=timer]'); await t2.click('[data-tl=timer]');
   await t1.selectOption('#tMode', '5'); await t2.waitForFunction(() => document.getElementById('tMode').value === '5'); await t1.click('#tStart'); await t2.waitForFunction(() => document.getElementById('clock').textContent !== '05:00' && /^04:5\d$/.test(document.getElementById('clock').textContent));
   ok(true, 'second tab follows the timer start'); await t2.click('#tPause'); await t1.waitForTimeout(300); const c1 = await t1.$eval('#clock', e => e.textContent), c2 = await t2.$eval('#clock', e => e.textContent); await t1.waitForTimeout(900);
   ok(c1 === c2 && c1 === await t1.$eval('#clock', e => e.textContent), 'pause in tab 2 stops tab 1: ' + c1 + ' ' + c2);

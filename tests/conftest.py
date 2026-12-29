@@ -18,6 +18,7 @@ from fixtures import fake_get_json, fake_fetch_image  # noqa: E402
 def ctx(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "sqlite:///" + str(tmp_path / "t.db"))
     monkeypatch.setenv("ADMIN_USERNAME", "boss")
+    monkeypatch.setenv("LOGIN_ENABLED", "1")
     calls = []
     monkeypatch.setattr(upstream, "get_json", lambda url, params=None: fake_get_json(calls, url, params))
     monkeypatch.setattr(pack, "fetch_image", fake_fetch_image)
