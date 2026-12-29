@@ -4,7 +4,7 @@ import os
 import re
 from datetime import timedelta
 
-from flask import Flask, abort, jsonify, render_template, request
+from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -53,6 +53,15 @@ def create_app():
     @app.get("/")
     def index():
         return render_template("index.html")
+
+    @app.get("/home")
+    def home():
+        return render_template("home.html")
+
+    @app.get("/search")
+    def search_page():
+        # Placeholder until the new search page is built (session 2): opens the workspace.
+        return redirect(url_for("index"))
 
     @app.get("/healthz")
     def healthz():

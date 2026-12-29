@@ -180,9 +180,32 @@ function openPaper(p){
   const pre = el("pre", null, cite(p, "apa")); const cp = el("button", "btn small", "Copy"); cp.type = "button"; cp.onclick = () => copyText(pre.textContent, cp);
   box.append(sel, pre, cp, el("div", "tiny muted", "Auto-built from the paper’s data. Names and capitals can be wrong, so check against your style guide."));
   v.append(box);
+  v.append(sourceCheck(p));
   showLeft("doc"); setMobile("read");
 }
-const slimPaper = p => ({ oa: p.oa, doi: p.doi, title: p.title, authors: p.authors, year: p.year, venue: p.venue, cited: p.cited, abstract: p.abstract, pdf: p.pdf, url: p.url, refs: (p.refs||[]).slice(0,40), related: (p.related||[]).slice(0,40), src: p.src });
+/* ---- source check: facts about the record, not a quality score ---- */
+function sourceSignals(p){
+  const out = []; const add = (ok, t) => out.push({ ok, t }); const yr = parseInt(p.year, 10); const now = new Date().getFullYear();
+  add(p.authors.length > 0, p.authors.length ? "Named author" + (p.authors.length > 1 ? "s: " + authorLine(p, 3) : ": " + authorLine(p, 1)) + "." : "No author names listed. Find out who wrote it.");
+  if (yr) add(now - yr <= 10, "Published " + yr + (now - yr <= 10 ? "." : " (over 10 years ago). Fine for background, but look for newer work."));
+  else add(false, "No publication year listed.");
+  add(!!p.doi, p.doi ? "Has a DOI, a permanent link to this exact paper." : "No DOI found.");
+  add(!!p.venue, p.venue ? "Appears in “" + p.venue + "”." : "No journal or venue listed.");
+  add(!!p.abstract, p.abstract ? "Abstract available." : "No abstract here. Open the paper before you rely on it.");
+  add(!!p.pdf, p.pdf ? "Free full text link available." : "No free full text found here. Try the publisher page or your school library.");
+  add(p.cited > 0, p.cited > 0 ? "Cited by " + p.cited + " papers. More citations means more attention, not that it is right." : "Not cited yet. That is normal for a new paper.");
+  const t = String(p.type || "").toLowerCase();
+  if (/preprint|posted-content/.test(t)) add(false, "Preprint: it may not have been reviewed by other experts yet.");
+  else if (t === "review") add(null, "Review article: it summarizes other studies. Check the original ones too.");
+  return out;
+}
+function sourceCheck(p){
+  const d = el("details", "cite"); d.append(el("summary", null, "Source check (signals, not proof)"));
+  const ul = el("ul", "sig"); sourceSignals(p).forEach(x => ul.append(el("li", x.ok === true ? "ok" : x.ok === false ? "warn" : "", x.t))); d.append(ul);
+  d.append(el("div", "tiny muted", "Also ask: Does it answer my question? Do other sources agree? Who paid for the study? These signals come from the record, so a missing item may only mean the source did not list it."));
+  return d;
+}
+const slimPaper = p => ({ oa: p.oa, doi: p.doi, title: p.title, authors: p.authors, year: p.year, venue: p.venue, cited: p.cited, abstract: p.abstract, pdf: p.pdf, url: p.url, refs: (p.refs||[]).slice(0,40), related: (p.related||[]).slice(0,40), type: p.type || "", src: p.src });
 function selText(){ const s = window.getSelection ? String(window.getSelection()) : ""; return s.replace(/\s+/g, " ").trim(); }
 
 /* ============ IMAGES ============ */
@@ -214,8 +237,8 @@ function renderImages(){
   });
   applyImgFilter();
 }
-function openImage(im){
-  const v = $("imgViewer"); v.replaceChildren(); const box = el("div", "viewer");
+function openImage(im, target){
+  const v = target || $("imgViewer"); v.replaceChildren(); const box = el("div", "viewer");
   const i = new Image(); i.alt = im.title; i.referrerPolicy = "no-referrer"; i.src = im.thumb; box.append(i);
   box.append(el("strong", null, im.title));
   box.append(el("div", "tiny muted", (im.creator || "Unknown") + (im.year ? " · " + im.year : "") + " · " + im.license));
@@ -224,12 +247,29 @@ function openImage(im){
   const r = el("div", "row"); const cp = el("button", "btn small", "Copy credit line"); cp.type = "button"; cp.onclick = () => copyText(attribution(im), cp);
   const pin = el("button", "btn small", "📌 Pin image"); pin.type = "button"; pin.onclick = () => { if (!P().images.some(x => x.thumb === im.thumb)) { P().images.push(im); save("images"); renderPins(); } pin.textContent = "Pinned ✓"; };
   r.append(cp, pin);
+  if (im.full && im.full !== im.thumb) { const a = el("a", "btn small", "Open full size ↗"); a.href = im.full; a.target = "_blank"; a.rel = "noopener noreferrer"; r.append(a); }
   if (im.page) { const a = el("a", "btn small", "Source page ↗"); a.href = im.page; a.target = "_blank"; a.rel = "noopener noreferrer"; r.append(a); }
   const x = el("button", "btn small", "Close"); x.type = "button"; x.onclick = () => v.replaceChildren(); r.append(x);
   box.append(r); box.append(el("div", "tiny muted", "Licenses are read from the source. Open the source page to confirm before you publish."));
   v.append(box); v.scrollIntoView({ block: "nearest" });
 }
 $("licSel").onchange = applyImgFilter; $("oriSel").onchange = applyImgFilter;
+
+/* ---- kind of image: adds a search word, then searches images again ---- */
+const KINDS = [["Any", ""], ["Diagram", "diagram"], ["Map", "map"], ["Chart", "chart graph"], ["Anatomy", "anatomy"]];
+let kind = "", imgSeq = 0;
+const imageQuery = q => (q + " " + kind).trim();
+(function buildKinds(){
+  const w = $("imgKinds");
+  KINDS.forEach(([lab, term]) => { const b = el("button", "chip", lab); b.type = "button"; b.setAttribute("aria-pressed", term === kind ? "true" : "false");
+    b.onclick = () => { kind = term; [...w.children].forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); if (lastQuery) searchImagesOnly(); }; w.append(b); });
+})();
+async function searchImagesOnly(){
+  const my = ++imgSeq; status("imgStatus", "Searching images…");
+  const im = await api("GET", "/api/search/images?q=" + encodeURIComponent(imageQuery(lastQuery))).catch(e => ({ images: [], notes: [e.message] }));
+  if (my !== imgSeq) return; images = im.images || []; $("imgFilters").hidden = !images.length;
+  const n = (im.notes || []).map(x => x.replace(/[.]$/, "")); status("imgStatus", n.length ? n.join(". ") + "." : "", n.length ? (images.length ? "warn" : "err") : ""); renderImages();
+}
 
 /* ============ SEARCH FLOW ============ */
 function status(id, msg, kind){ const e = $(id); e.hidden = !msg; e.textContent = msg || ""; e.className = "status" + (kind ? " " + kind : ""); }
@@ -243,7 +283,7 @@ $("sform").addEventListener("submit", async ev => {
   const enc = encodeURIComponent(q);
   const [pa, im] = await Promise.all([
     api("GET", "/api/search/papers?q=" + enc).catch(e => ({ papers: [], notes: [e.message] , failed: true })),
-    api("GET", "/api/search/images?q=" + enc).catch(e => ({ images: [], notes: [e.message], failed: true }))]);
+    api("GET", "/api/search/images?q=" + encodeURIComponent(imageQuery(q))).catch(e => ({ images: [], notes: [e.message], failed: true }))]);
   if (my !== searchSeq) return;
   results = pa.papers || []; images = im.images || [];
   $("paperFilters").hidden = !results.length; $("imgFilters").hidden = !images.length;
@@ -301,7 +341,7 @@ async function loadNews(){
 /* ============ PANES / TABS ============ */
 function setMobile(v){ $("main").dataset.view = v; document.querySelectorAll("#mobnav button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v)); }
 document.querySelectorAll("#mobnav button").forEach(b => b.onclick = () => setMobile(b.dataset.v));
-function setVis(v){ ["images","graph","pins"].forEach(k => $("vt-" + k).hidden = k !== v); document.querySelectorAll("[data-vt]").forEach(b => b.setAttribute("aria-selected", b.dataset.vt === v)); if (v === "pins") renderPins(); }
+function setVis(v){ ["images","graph","pins","bib"].forEach(k => $("vt-" + k).hidden = k !== v); document.querySelectorAll("[data-vt]").forEach(b => b.setAttribute("aria-selected", b.dataset.vt === v)); if (v === "pins") renderPins(); if (v === "bib") renderBib(); }
 document.querySelectorAll("[data-vt]").forEach(b => b.onclick = () => setVis(b.dataset.vt));
 function setTool(t){ document.querySelectorAll(".tool").forEach(x => x.classList.toggle("on", x.id === "tl-" + t)); document.querySelectorAll("[data-tl]").forEach(b => b.setAttribute("aria-selected", b.dataset.tl === t)); if (t === "cards") renderCards(); }
 document.querySelectorAll("[data-tl]").forEach(b => b.onclick = () => setTool(b.dataset.tl));
@@ -331,13 +371,27 @@ function drawGraph(p, refs, rels){
   nodes.forEach(n => {
     const g = mk("g", { class: "node", tabindex: "0", role: "button", "aria-label": n.w.title + ", " + n.w.year }); const c = mk("circle", { cx: n.x, cy: n.y, r: rad(n.w), fill: n.kind === "ref" ? "var(--ref)" : "var(--rel)", stroke: "var(--panel)", "stroke-width": "1.5" });
     const t = mk("title", {}); t.textContent = n.w.title + " (" + (n.w.year || "n.d.") + ")"; g.append(c, t);
-    const go = () => { svg.querySelectorAll(".node").forEach(x => x.classList.remove("sel")); g.classList.add("sel"); cap.textContent = n.w.title + " · " + (n.w.year || "n.d.") + " · " + n.w.cited + " citations"; openPaper(n.w); setMobile("read"); };
+    const go = () => { svg.querySelectorAll(".node").forEach(x => x.classList.remove("sel")); g.classList.add("sel"); cap.textContent = n.w.title + " · " + (n.w.year || "n.d.") + " · " + n.w.cited + " citations"; openPaper(n.w); setMobile("read"); graphImages(n.w.title); };
     g.addEventListener("click", go); g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
     svg.append(g);
   });
   const cg = mk("g", {}); cg.append(mk("circle", { cx, cy, r: 16, fill: "var(--ink)", stroke: "var(--panel)", "stroke-width": "2" }));
   const ct = mk("text", { x: cx, y: cy + 30, "text-anchor": "middle" }); ct.textContent = (p.title.length > 46 ? p.title.slice(0, 44) + "…" : p.title); cg.append(ct); svg.append(cg);
+  graphImages(p.title);
   cap.textContent = "Showing " + refs.length + " cited and " + rels.length + " related papers. Click a circle to read it. Bigger circle = more citations.";
+}
+
+let gimgSeq = 0;
+async function graphImages(title){
+  const my = ++gimgSeq; const w = $("graphImgs"); w.replaceChildren(); $("graphImgView").replaceChildren();
+  const q = String(title || "").split(/\s+/).slice(0, 8).join(" "); if (q.length < 2) return;
+  $("graphImgNote").textContent = "Looking for images related to “" + q + "”…";
+  let r; try { r = await api("GET", "/api/search/images?q=" + encodeURIComponent(q)); } catch (e) { if (my === gimgSeq) $("graphImgNote").textContent = "Related images unavailable (" + e.message + ")."; return; }
+  if (my !== gimgSeq) return; const ims = (r.images || []).slice(0, 6);
+  $("graphImgNote").textContent = ims.length ? "Related images for “" + q + "”. Click one for its credit line." : "No related images found for this paper.";
+  ims.forEach(im => { const c = el("div", "img"); const b = el("button", "thumb"); b.type = "button"; b.setAttribute("aria-label", "Open " + im.title);
+    const i = new Image(); i.alt = im.title; i.referrerPolicy = "no-referrer"; i.src = im.thumb; i.className = "thumb"; i.style.pointerEvents = "none"; i.addEventListener("error", () => c.classList.add("hide"));
+    b.append(i); b.onclick = () => openImage(im, $("graphImgView")); c.append(b); w.append(c); });
 }
 
 /* ============ PINS & SHARING ============ */
@@ -358,7 +412,7 @@ function renderShare(v){
 }
 function renderPins(){
   const v = $("vt-pins"); v.replaceChildren(); const pr = P(); if (!pr) return;
-  renderShare(v);
+  renderShare(v); if (!$("vt-bib").hidden) renderBib();
   if (!pr.papers.length && !pr.images.length) { v.append(el("div", "empty", "Nothing pinned in this project yet. Use 📌 Pin on a paper or image.")); return; }
   if (pr.papers.length) { v.append(el("strong", null, "Papers (" + pr.papers.length + ")")); pr.papers.forEach((p, i) => {
     const c = el("div", "card"); const h = el("h3"); const b = el("button", null, p.title); b.type = "button"; b.onclick = () => openPaper(p); h.append(b); c.append(h, el("div", "meta", authorLine(p) + " · " + (p.year || "n.d.")));
@@ -366,6 +420,20 @@ function renderPins(){
   if (pr.images.length) { v.append(el("strong", null, "Images (" + pr.images.length + ")")); const g = el("div", "grid"); pr.images.forEach((im, i) => {
     const c = el("div", "img"); const b = el("button", "thumb"); b.type = "button"; const img = new Image(); img.alt = im.title; img.referrerPolicy = "no-referrer"; img.src = im.thumb; img.className = "thumb"; img.style.pointerEvents = "none"; b.append(img); b.onclick = () => { setVis("images"); openImage(im); };
     const cap = el("div", "cap"); cap.append(el("b", null, im.title)); const rm = el("button", "btn small", "Remove"); rm.type = "button"; rm.onclick = () => { pr.images.splice(i, 1); save("images"); renderPins(); }; cap.append(rm); c.append(b, cap); g.append(c); }); v.append(g); }
+}
+
+/* ============ BIBLIOGRAPHY ============ */
+let bibStyle = "apa";
+function renderBib(){
+  const v = $("vt-bib"); v.replaceChildren(); const pr = P(); if (!pr) return;
+  const row = el("div", "row");
+  [["apa", "APA 7"], ["mla", "MLA 9"], ["chicago", "Chicago"], ["bib", "BibTeX"]].forEach(([k, lab]) => { const b = el("button", "btn small", lab); b.type = "button"; b.setAttribute("aria-pressed", k === bibStyle ? "true" : "false"); b.onclick = () => { bibStyle = k; renderBib(); }; row.append(b); });
+  v.append(row);
+  if (!pr.papers.length) { v.append(el("div", "empty", "Pin papers (📌 Pin) and your bibliography builds itself here.")); return; }
+  const sorted = pr.papers.slice().sort((a, b) => (a.authors[0] ? a.authors[0].family : a.title).localeCompare(b.authors[0] ? b.authors[0].family : b.title, undefined, { sensitivity: "base" }));
+  const text = sorted.map(p => cite(p, bibStyle)).join("\n\n");
+  const cp = el("button", "btn small primary", "Copy all (" + sorted.length + ")"); cp.type = "button"; cp.onclick = () => copyText(text, cp);
+  v.append(cp, el("pre", "bibtext", text), el("div", "tiny muted", "Sorted A to Z by first author. Made automatically from each paper’s data, so check it against your style guide."));
 }
 
 /* ============ PROJECTS ============ */
@@ -455,32 +523,68 @@ function addQuote(){
 $("addQuote").onclick = addQuote;
 $("copyNotes").onclick = () => copyText($("notes").value, $("copyNotes"));
 
-/* ============ FLASHCARDS ============ */
-let quizIdx = -1, showBack = false;
-function renderCards(){ const n = P().cards.length; $("cardCount").textContent = n + (n === 1 ? " card" : " cards"); }
-$("cardAdd").onclick = () => { const f = $("cf").value.trim(), b = $("cb").value.trim(); if (!f || !b) { alert("Fill in both the front and the back."); return; } P().cards.push({ f, b }); save("cards"); $("cf").value = ""; $("cb").value = ""; renderCards(); renderQuiz(); };
+/* ============ FLASHCARDS (review boxes) ============ */
+/* Each card sits in box 1 to 5. A card you know moves up a box and comes back later; a card you miss
+   goes back to box 1. Fixed rules, no AI. "due" is a day number. */
+const GAPS = [0, 1, 2, 4, 8, 16];     // days until the card is due again, by box
+const today = () => Math.floor(Date.now() / 86400000);
+let quizIdx = -1, showBack = false, review = null;
+const isDue = c => (c.due || 0) <= today();
+function renderCards(){
+  const cs = P().cards, n = cs.length, d = cs.filter(isDue).length;
+  $("cardCount").textContent = n + (n === 1 ? " card" : " cards") + (n ? ", " + d + " due" : "");
+  $("reviewStart").textContent = "Review due (" + d + ")";
+}
+$("cardAdd").onclick = () => { const f = $("cf").value.trim(), b = $("cb").value.trim(); if (!f || !b) { alert("Fill in both the front and the back."); return; } P().cards.push({ f, b, box: 1, due: 0 }); save("cards"); $("cf").value = ""; $("cb").value = ""; renderCards(); renderQuiz(); };
 $("cardSel").onclick = () => { const s = selText(); if (s) $("cf").value = s.slice(0, 300); else alert("Select text in the reader first."); };
 function renderQuiz(){
   const q = $("quiz"); q.replaceChildren(); const cs = P().cards;
-  if (!cs.length) { q.append(el("div", "empty", "No cards yet.")); return; }
-  if (quizIdx < 0) { q.append(el("div", "empty", cs.length + " cards ready. Press Quiz mode.")); return; }
+  if (!cs.length) { q.append(el("div", "empty pad8", "No cards yet.")); return; }
+  if (review) {
+    if (review.pos >= review.queue.length) {
+      const boxes = [1, 2, 3, 4, 5].map(k => "box " + k + ": " + cs.filter(c => (c.box || 1) === k).length).join(" · ");
+      q.append(el("div", "empty pad8", "Review done. Cards you knew will come back later; missed ones come back today."), el("div", "tiny muted", boxes)); review = null; renderCards(); return;
+    }
+    const c = cs[review.queue[review.pos]]; const b = el("button", "flip", showBack ? c.b : c.f); b.type = "button"; b.setAttribute("aria-label", showBack ? "Back of card" : "Front of card. Press to flip.");
+    b.onclick = () => { showBack = !showBack; renderQuiz(); }; q.append(b);
+    q.append(el("div", "tiny muted", "Card " + (review.pos + 1) + " of " + review.queue.length + " · box " + (c.box || 1)));
+    if (showBack) { const r = el("div", "rate"); const no = el("button", "btn small", "Not yet"); no.type = "button"; const yes = el("button", "btn small primary", "I knew it"); yes.type = "button";
+      no.onclick = () => gradeCard(c, false); yes.onclick = () => gradeCard(c, true); r.append(no, yes); q.append(r); }
+    return;
+  }
+  if (quizIdx < 0) { q.append(el("div", "empty pad8", cs.length + " cards. Press Review due to practise the ones that are ready, or Shuffle all.")); return; }
   const c = cs[quizIdx % cs.length]; const b = el("button", "flip", showBack ? c.b : c.f); b.type = "button"; b.setAttribute("aria-label", showBack ? "Back of card. Press to see the front." : "Front of card. Press to flip.");
   b.onclick = () => { showBack = !showBack; renderQuiz(); }; q.append(b);
   const r = el("div", "row"); r.append(el("span", "tiny muted", "Card " + ((quizIdx % cs.length) + 1) + " of " + cs.length));
   const nx = el("button", "btn small", "Next"); nx.type = "button"; nx.onclick = () => { quizIdx++; showBack = false; renderQuiz(); }; r.append(nx); q.append(r);
 }
-$("quizStart").onclick = () => { if (!P().cards.length) return; const cs = P().cards; for (let i = cs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cs[i], cs[j]] = [cs[j], cs[i]]; } quizIdx = 0; showBack = false; renderQuiz(); };
-$("cardList").onclick = () => { const w = $("cardsAll"); if (w.childElementCount) { w.replaceChildren(); return; } P().cards.forEach((c, i) => { const d = el("div", "card"); d.append(el("b", null, c.f), el("div", "muted", c.b)); const rm = el("button", "btn small", "Delete"); rm.type = "button"; rm.onclick = () => { P().cards.splice(i, 1); save("cards"); w.replaceChildren(); $("cardList").onclick(); renderCards(); renderQuiz(); }; d.append(rm); w.append(d); }); };
+function gradeCard(c, knew){
+  c.box = knew ? Math.min(5, (c.box || 1) + 1) : 1; c.due = today() + (knew ? GAPS[c.box] : 0); save("cards");
+  if (!knew && !review.again.has(review.queue[review.pos])) { review.again.add(review.queue[review.pos]); review.queue.push(review.queue[review.pos]); }  // see a missed card once more this session
+  review.pos++; showBack = false; renderCards(); renderQuiz();
+}
+$("reviewStart").onclick = () => { const cs = P().cards; const q = cs.map((c, i) => i).filter(i => isDue(cs[i])); if (!q.length) { $("quiz").replaceChildren(el("div", "empty pad8", "Nothing is due. Come back later, or press Shuffle all.")); return; } quizIdx = -1; review = { queue: q, pos: 0, again: new Set() }; showBack = false; renderQuiz(); };
+$("quizStart").onclick = () => { if (!P().cards.length) return; review = null; const cs = P().cards; for (let i = cs.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cs[i], cs[j]] = [cs[j], cs[i]]; } save("cards"); quizIdx = 0; showBack = false; renderQuiz(); };
+$("cardList").onclick = () => { const w = $("cardsAll"); if (w.childElementCount) { w.replaceChildren(); return; } P().cards.forEach((c, i) => { const d = el("div", "card"); d.append(el("b", null, c.f), el("div", "muted", c.b), el("div", "tiny muted", "Box " + (c.box || 1) + (isDue(c) ? " · due now" : " · due in " + ((c.due || 0) - today()) + " day(s)"))); const rm = el("button", "btn small", "Delete"); rm.type = "button"; rm.onclick = () => { P().cards.splice(i, 1); save("cards"); w.replaceChildren(); $("cardList").onclick(); renderCards(); renderQuiz(); }; d.append(rm); w.append(d); }); };
 
-/* ============ TIMER ============ */
-let tEnd = 0, tLeft = 25 * 60, tRun = null;
+/* ============ TIMER (kept in step across open tabs) ============ */
+let tEnd = 0, tLeft = 25 * 60, tRun = null, tOwner = false;
+const chan = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("studydesk-timer") : null;
+const say = m => { try { if (chan) chan.postMessage(m); } catch {} };
 const fmt = s => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
-function tick(){ tLeft = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("clock").textContent = fmt(tLeft); document.title = (tRun ? fmt(tLeft) + " · " : "") + "StudyDesk"; if (tLeft <= 0) { clearInterval(tRun); tRun = null; chime(); $("tInfo").textContent = "Time is up. Take a short break, then start again."; document.title = "StudyDesk"; } }
+function tick(){ tLeft = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); $("clock").textContent = fmt(tLeft); document.title = (tRun ? fmt(tLeft) + " · " : "") + "StudyDesk"; if (tLeft <= 0) { clearInterval(tRun); tRun = null; if (tOwner) chime(); $("tInfo").textContent = "Time is up. Take a short break, then start again."; document.title = "StudyDesk"; } }
 function chime(){ try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .25, .5].forEach(d => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.15, a.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + d + .2); o.start(a.currentTime + d); o.stop(a.currentTime + d + .22); }); } catch {} }
-$("tStart").onclick = () => { if (tRun) return; if (tLeft <= 0) tLeft = +$("tMode").value * 60; tEnd = Date.now() + tLeft * 1000; tRun = setInterval(tick, 500); tick(); $("tInfo").textContent = (S.goal ? "Goal: " + S.goal : "") + (lastQuery ? " · Topic: " + lastQuery : ""); };
-$("tPause").onclick = () => { if (tRun) { clearInterval(tRun); tRun = null; tick(); document.title = "StudyDesk"; } };
-$("tReset").onclick = () => { clearInterval(tRun); tRun = null; tLeft = +$("tMode").value * 60; $("clock").textContent = fmt(tLeft); document.title = "StudyDesk"; };
+function timerStart(end, owner){ clearInterval(tRun); tOwner = owner; tEnd = end; tRun = setInterval(tick, 500); tick(); $("tInfo").textContent = (S.goal ? "Goal: " + S.goal : "") + (lastQuery ? " · Topic: " + lastQuery : ""); }
+function timerPause(){ if (!tRun) return; clearInterval(tRun); tRun = null; tick(); document.title = "StudyDesk"; }
+function timerReset(){ clearInterval(tRun); tRun = null; tLeft = +$("tMode").value * 60; $("clock").textContent = fmt(tLeft); document.title = "StudyDesk"; }
+$("tStart").onclick = () => { if (tRun) return; if (tLeft <= 0) tLeft = +$("tMode").value * 60; const end = Date.now() + tLeft * 1000; timerStart(end, true); say({ t: "start", end, mode: $("tMode").value }); };
+$("tPause").onclick = () => { if (tRun) { timerPause(); say({ t: "pause", left: tLeft }); } };
+$("tReset").onclick = () => { timerReset(); say({ t: "reset", mode: $("tMode").value }); };
 $("tMode").onchange = () => $("tReset").onclick();
+if (chan) chan.onmessage = e => { const m = e.data || {};
+  if (m.t === "start") { $("tMode").value = m.mode; timerStart(m.end, false); }
+  else if (m.t === "pause") { timerPause(); tLeft = m.left; $("clock").textContent = fmt(tLeft); }
+  else if (m.t === "reset") { $("tMode").value = m.mode; timerReset(); } };
 $("goal").addEventListener("input", () => { S.goal = $("goal").value; saveLocalPrefs(); });
 
 /* ============ UNITS ============ */
@@ -510,6 +614,53 @@ function unitCalc(){
   $("uOut").textContent = fmtNum(r) + " " + t;
   $("uNote").textContent = cat === "Data" ? "KB, MB, GB use 1000. KiB, MiB, GiB use 1024." : cat === "Temperature" ? "" : cat === "Energy" ? "cal = thermochemical calorie. kcal is the food “Calorie”." : "";
 }
+
+/* ============ FORMULAS ============ */
+const FORMULAS = [
+  { n: "Speed = distance ÷ time", v: [["v", "speed", "m/s"], ["d", "distance", "m"], ["t", "time", "s"]], f: { v: x => x.d / x.t, d: x => x.v * x.t, t: x => x.d / x.v } },
+  { n: "Density = mass ÷ volume", v: [["ρ", "density", "kg/m³"], ["m", "mass", "kg"], ["V", "volume", "m³"]], f: { "ρ": x => x.m / x.V, m: x => x["ρ"] * x.V, V: x => x.m / x["ρ"] } },
+  { n: "Force = mass × acceleration", v: [["F", "force", "N"], ["m", "mass", "kg"], ["a", "acceleration", "m/s²"]], f: { F: x => x.m * x.a, m: x => x.F / x.a, a: x => x.F / x.m } },
+  { n: "Pressure = force ÷ area", v: [["P", "pressure", "Pa"], ["F", "force", "N"], ["A", "area", "m²"]], f: { P: x => x.F / x.A, F: x => x.P * x.A, A: x => x.F / x.P } },
+  { n: "Work = force × distance", v: [["W", "work", "J"], ["F", "force", "N"], ["d", "distance", "m"]], f: { W: x => x.F * x.d, F: x => x.W / x.d, d: x => x.W / x.F } },
+  { n: "Power = work ÷ time", v: [["P", "power", "W"], ["W", "work", "J"], ["t", "time", "s"]], f: { P: x => x.W / x.t, W: x => x.P * x.t, t: x => x.W / x.P } },
+  { n: "Ohm’s law: V = I × R", v: [["V", "voltage", "V"], ["I", "current", "A"], ["R", "resistance", "Ω"]], f: { V: x => x.I * x.R, I: x => x.V / x.R, R: x => x.V / x.I } },
+  { n: "Kinetic energy = ½ × m × v²", v: [["E", "energy", "J"], ["m", "mass", "kg"], ["v", "speed", "m/s"]], f: { E: x => .5 * x.m * x.v * x.v, m: x => 2 * x.E / (x.v * x.v), v: x => Math.sqrt(2 * x.E / x.m) } },
+  { n: "Percent change = (new − old) ÷ old × 100", v: [["c", "change", "%"], ["o", "old value", ""], ["w", "new value", ""]], f: { c: x => (x.w - x.o) / x.o * 100, w: x => x.o * (1 + x.c / 100), o: x => x.w / (1 + x.c / 100) } },
+  { n: "Mean = sum ÷ count", v: [["x̄", "mean", ""], ["S", "sum", ""], ["n", "count", ""]], f: { "x̄": x => x.S / x.n, S: x => x["x̄"] * x.n, n: x => x.S / x["x̄"] } }
+];
+function formulaInit(){
+  const sel = $("fSel"); FORMULAS.forEach((f, i) => { const o = el("option", null, f.n); o.value = i; sel.append(o); }); sel.onchange = formulaFill; formulaFill();
+  $("fSolve").onclick = formulaSolve;
+}
+function formulaFill(){
+  const f = FORMULAS[+$("fSel").value], box = $("fVars"); box.replaceChildren(); $("fOut").textContent = "—"; $("fNote").textContent = "Leave exactly one box empty. Use SI units (metres, kilograms, seconds). The Units tab can convert first.";
+  f.v.forEach(([k, name, unit]) => { const row = el("div", "fv"); const lab = el("label", null, k + " = " + name + (unit ? " (" + unit + ")" : "")); lab.setAttribute("for", "fv_" + k);
+    const inp = el("input"); inp.type = "number"; inp.step = "any"; inp.id = "fv_" + k; inp.dataset.k = k; inp.addEventListener("keydown", e => { if (e.key === "Enter") formulaSolve(); }); row.append(lab, inp); box.append(row); });
+}
+function formulaSolve(){
+  const f = FORMULAS[+$("fSel").value]; const ins = [...document.querySelectorAll("#fVars input")]; const empty = ins.filter(i => i.value.trim() === "");
+  if (empty.length !== 1) { $("fOut").textContent = "—"; $("fNote").textContent = empty.length === 0 ? "All boxes are filled. Clear the one you want to find." : "Fill in all but one box. You left " + empty.length + " empty."; return; }
+  const x = {}; for (const i of ins) if (i !== empty[0]) { const n = parseFloat(i.value); if (isNaN(n)) { $("fNote").textContent = "Use numbers only."; return; } x[i.dataset.k] = n; }
+  const k = empty[0].dataset.k, r = f.f[k](x), unit = (f.v.find(v => v[0] === k) || [])[2] || "";
+  if (!isFinite(r)) { $("fOut").textContent = "—"; $("fNote").textContent = "Cannot solve with these values (dividing by zero, or a square root of a negative number)."; return; }
+  $("fOut").textContent = k + " = " + fmtNum(r) + (unit ? " " + unit : ""); $("fNote").textContent = f.n;
+}
+
+/* ============ CHOOSE TOOLS ============ */
+const TOOLS = [["notes", "Notes"], ["cards", "Flashcards"], ["timer", "Timer"], ["units", "Units"], ["formulas", "Formulas"], ["grades", "Grades"]];
+let hiddenTools = []; try { hiddenTools = JSON.parse(localStorage.getItem("studydesk_hidden_tools") || "[]").filter(k => TOOLS.some(t => t[0] === k)); } catch {}
+function applyTools(){
+  document.querySelectorAll("[data-tl]").forEach(b => { b.hidden = hiddenTools.includes(b.dataset.tl); });
+  const cur = document.querySelector(".tool.on"); if (!cur || hiddenTools.includes(cur.id.replace("tl-", ""))) { const first = TOOLS.find(t => !hiddenTools.includes(t[0])); if (first) setTool(first[0]); }
+}
+function toolsPanel(){
+  const p = $("toolsPanel"); p.replaceChildren(el("div", "tiny muted", "Tick the tools you want in this dock. You need at least one."));
+  TOOLS.forEach(([k, lab]) => { const l = el("label", "nomargin"); const c = el("input"); c.type = "checkbox"; c.checked = !hiddenTools.includes(k);
+    c.onchange = () => { if (!c.checked && TOOLS.length - hiddenTools.length <= 1) { c.checked = true; return; } hiddenTools = c.checked ? hiddenTools.filter(x => x !== k) : hiddenTools.concat(k);
+      try { localStorage.setItem("studydesk_hidden_tools", JSON.stringify(hiddenTools)); } catch {} applyTools(); };
+    l.append(c, document.createTextNode(" " + lab)); l.style.display = "block"; p.append(l); });
+}
+$("toolsCfg").onclick = () => { const p = $("toolsPanel"); p.hidden = !p.hidden; $("toolsCfg").setAttribute("aria-expanded", String(!p.hidden)); if (!p.hidden) toolsPanel(); };
 
 /* ============ GRADES ============ */
 let gRows = [{ n: "Quiz 1", s: 85, w: 20 }, { n: "Midterm", s: 78, w: 30 }, { n: "Final exam", s: "", w: 50 }];
@@ -588,7 +739,7 @@ $("packBtn").onclick = () => ME ? downloadZip() : buildPack();
 /* ============ INIT ============ */
 (async function init(){
   try { S.goal = localStorage.getItem("studydesk_goal") || ""; } catch {}
-  guestLoad(); renderProjects(); loadProject(); unitInit(); gRender(); hRender(); $("goal").value = S.goal || ""; setMobile("read"); drawAuthBtn();
+  guestLoad(); renderProjects(); loadProject(); unitInit(); formulaInit(); applyTools(); gRender(); hRender(); $("goal").value = S.goal || ""; setMobile("read"); drawAuthBtn();
   try {
     const m = await api("GET", "/api/me"); CSRF = m.csrf;
     if (m.user) { await startLoggedIn(m.user); }

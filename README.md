@@ -15,8 +15,11 @@ Built for Cosmo Hacks 2026 (student life theme). Python (Flask) + SQL (PostgreSQ
 - **One search, four open sources.** Papers from OpenAlex and Crossref, images from Wikimedia Commons and the NASA Image and Video Library. The server merges duplicates and keeps working if one source is down (it says which one).
 - **Three-pane workspace** (tabs on a phone): results and reader on the left, images / citation graph / pinned items top-right, notes and tools bottom-right.
 - **Key-sentence highlighter** (fixed wording rules, no AI), **APA 7 / MLA 9 / Chicago / BibTeX** citations, and a **credit line** for every image with license filters and landscape/portrait filters.
-- **Citation graph** from OpenAlex's referenced and related works. Click a circle to read that paper while the graph stays.
-- **Study tools:** notes that add "(Author, Year)" on paste, flashcards with quiz mode, timer, unit converter, grade calculator and study-hours splitter.
+- **Source check** for every paper: plain facts from the record (named authors, year, DOI, venue, free full text, citations, preprint warning). Signals, not a quality score.
+- **Bibliography builder:** every pinned paper in one A to Z list in the style you pick, with Copy all.
+- **Diagram search:** one-tap Diagram / Map / Chart / Anatomy chips that re-search images only.
+- **Citation graph** from OpenAlex's referenced and related works. Click a circle to read that paper and see related images with credit lines, while the graph stays.
+- **Study tools:** notes that add "(Author, Year)" on paste; flashcards with review boxes (cards you know come back later, missed ones come back today); a timer that stays in step across open tabs; unit converter; formula solver (speed, density, force, pressure, work, power, Ohm's law, kinetic energy, percent change, mean); grade calculator; study-hours splitter. Each tool can be hidden from the dock.
 - **Accounts (optional).** Username and password only, no email. Projects, pins, notes and flashcards are saved in the database and open on any device. Without an account everything stays in the browser.
 - **Share by link.** A read-only page of a project's pinned papers, images and flashcards. Notes only if the owner ticks the box. The owner's name is never shown.
 - **Study pack (.zip).** `index.html` (summaries, images, flashcards, works cited) that opens offline, plus `works_cited.txt`, `references.bib`, `image_credits.txt`, `notes.txt` and the downloaded images.
@@ -75,16 +78,23 @@ With no `DATABASE_URL` it uses a local SQLite file (`studydesk.db`).
 - Row level security is switched on for every table so Supabase's public API cannot read them.
 - Delete account removes all of a user's data.
 
+## Home page (new)
+Open `/home`: pick a tool, search with an Articles/Images tab, see recent searches and pins, and choose one of three color themes (Warm paper, Dark navy, Fresh light) in light or dark. `/search` is a placeholder that opens the workspace until the new search page is built.
+
 ## Tests
 
 ```bash
-python3 -m pytest tests -q                 # 31 server tests, fake outside services
+python3 -m pytest tests -q                 # 33 server tests, fake outside services
 SQL_LOG=/tmp/sql.log python3 -m pytest tests -q && python3 tests/pg_check.py /tmp/sql.log "psql -h HOST -U USER"   # asks real PostgreSQL to parse every statement
-node tests/e2e.js                          # 47 browser checks (needs Playwright); starts the app with fake outside services
+node tests/e2e.js                          # 72 browser checks (needs Playwright); starts the app with fake outside services
+node tests/e2e_home.js                     # 57 checks for the home page (themes, pins, phone layout)
 ```
 
 ## Honest limits
 
+- If you created the tables with an earlier copy of `schema.sql`, drop them and start again: the flashcards table gained two columns (`box`, `due`).
+- The source check shows what the record says. A missing item may only mean the source did not list it.
+- Related images in the graph are found by searching the paper's title words, so they can be loosely related.
 - Needs internet. Results depend on OpenAlex, Crossref, Wikimedia and NASA. Some papers have no abstract.
 - Scholarly records are not checked for peer review, so the app never says "peer-reviewed".
 - Image licenses come from Wikimedia metadata and can be wrong. Always open the source page before you publish an image.

@@ -44,7 +44,9 @@ CREATE TABLE IF NOT EXISTS flashcards (
   project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
   pos        INTEGER NOT NULL,
   front      TEXT NOT NULL,
-  back       TEXT NOT NULL
+  back       TEXT NOT NULL,
+  box        INTEGER NOT NULL DEFAULT 1,   -- review box 1 to 5 (cards you know move up)
+  due        BIGINT NOT NULL DEFAULT 0     -- day number when the card is due again
 );
 CREATE INDEX IF NOT EXISTS idx_cards_project ON flashcards(project_id);
 

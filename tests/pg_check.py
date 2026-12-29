@@ -47,7 +47,8 @@ behave = r"""
 INSERT INTO users VALUES ('u1','alice','h',1),('u2','bob','h',1);
 INSERT INTO projects (id,user_id,name,created_at,updated_at) VALUES ('p1','u1','P',1,1);
 INSERT INTO pinned_papers VALUES ('a','p1',0,'t',NULL,'{}'),('b','p1',1,'t2','10.1/x','{}');
-INSERT INTO flashcards VALUES ('c1','p1',0,'f','b');
+INSERT INTO flashcards (id,project_id,pos,front,back) VALUES ('c1','p1',0,'f','b');
+DO $$ BEGIN IF (SELECT box FROM flashcards WHERE id='c1') <> 1 OR (SELECT due FROM flashcards WHERE id='c1') <> 0 THEN RAISE EXCEPTION 'card defaults wrong'; END IF; END $$;
 INSERT INTO search_cache VALUES ('k','one',1) ON CONFLICT (cache_key) DO UPDATE SET payload = excluded.payload, created_at = excluded.created_at;
 INSERT INTO search_cache VALUES ('k','two',2) ON CONFLICT (cache_key) DO UPDATE SET payload = excluded.payload, created_at = excluded.created_at;
 DO $$ BEGIN IF (SELECT payload FROM search_cache WHERE cache_key='k') <> 'two' THEN RAISE EXCEPTION 'upsert failed'; END IF; END $$;

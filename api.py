@@ -103,7 +103,7 @@ def clean_paper(p):
             "authors": [{"given": s(a.get("given"), 80), "family": s(a.get("family"), 120)} for a in (p.get("authors") or [])[:60] if isinstance(a, dict) and a.get("family")],
             "year": s(p.get("year"), 10), "venue": s(p.get("venue"), 300), "cited": num(p.get("cited")), "abstract": s(p.get("abstract"), 6000),
             "pdf": https(p.get("pdf")), "url": https(p.get("url")),
-            "refs": [x for x in (p.get("refs") or [])[:40] if isinstance(x, str) and OA_ID.match(x)],
+            "type": s(p.get("type"), 40), "refs": [x for x in (p.get("refs") or [])[:40] if isinstance(x, str) and OA_ID.match(x)],
             "related": [x for x in (p.get("related") or [])[:40] if isinstance(x, str) and OA_ID.match(x)], "src": s(p.get("src"), 60)}
 
 
@@ -120,7 +120,7 @@ def clean_card(c):
     if not isinstance(c, dict):
         return None
     f, b = s(c.get("f"), 300).strip(), s(c.get("b"), 500).strip()
-    return {"f": f, "b": b} if f and b else None
+    return {"f": f, "b": b, "box": max(1, min(5, num(c.get("box"), 1, 5) or 1)), "due": num(c.get("due"), 0, 10**7)} if f and b else None
 
 
 # ---------------- projects ----------------
@@ -136,7 +136,7 @@ def load_project(row):
     c = db()
     papers = [json.loads(r["data"]) for r in c.all("SELECT data FROM pinned_papers WHERE project_id = ? ORDER BY pos", (row["id"],))]
     images = [json.loads(r["data"]) for r in c.all("SELECT data FROM pinned_images WHERE project_id = ? ORDER BY pos", (row["id"],))]
-    cards = [{"f": r["front"], "b": r["back"]} for r in c.all("SELECT front, back FROM flashcards WHERE project_id = ? ORDER BY pos", (row["id"],))]
+    cards = [{"f": r["front"], "b": r["back"], "box": r["box"], "due": r["due"]} for r in c.all("SELECT front, back, box, due FROM flashcards WHERE project_id = ? ORDER BY pos", (row["id"],))]
     return {"id": row["id"], "name": row["name"], "notes": row["notes"], "papers": papers, "images": images, "cards": cards,
             "share": {"token": row["share_token"], "notes": bool(row["share_notes"])} if row["share_token"] else None}
 
@@ -194,7 +194,7 @@ def save_project(pid):
     if "cards" in d:
         items = [x for x in (clean_card(p) for p in (d["cards"] or [])[:500]) if x]
         c.run("DELETE FROM flashcards WHERE project_id = ?", (pid,))
-        c.insert_many("flashcards", ["id", "project_id", "pos", "front", "back"], [(new_id(), pid, i, x["f"], x["b"]) for i, x in enumerate(items)])
+        c.insert_many("flashcards", ["id", "project_id", "pos", "front", "back", "box", "due"], [(new_id(), pid, i, x["f"], x["b"], x["box"], x["due"]) for i, x in enumerate(items)])
     c.run("UPDATE projects SET updated_at = ? WHERE id = ?", (now(), pid))
     return jsonify(ok=True, updated_at=now())
 

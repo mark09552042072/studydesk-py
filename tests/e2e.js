@@ -65,7 +65,7 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
   await d.waitForFunction(() => document.getElementById('authBtn').textContent.includes('mark_demo')); await d.waitForTimeout(400);
   ok(await d.$eval('#notes', e => e.value) === 'synced notes', 'notes on second device');
   await d.click('[data-vt=pins]'); ok((await d.$eval('#vt-pins', e => e.textContent)).includes('Crossref only paper'), 'pin on second device');
-  await d.click('[data-tl=cards]'); ok(await d.$eval('#cardCount', e => e.textContent) === '1 card', 'card on second device');
+  await d.click('[data-tl=cards]'); ok((await d.$eval('#cardCount', e => e.textContent)).startsWith('1 card'), 'card on second device');
   ok(d.csp.length === 0, 'no CSP violations (user)');
 
   // ---- history
@@ -102,6 +102,57 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
   await g.click('#tabNews'); await g.waitForTimeout(400); const nv = await g.$eval('#newsView', e => e.innerHTML);
   ok(nv.includes('First announcement') && nv.includes('Hello &lt;b&gt;world&lt;/b&gt;'), 'news shown as text, not html');
   ok(await g.$$eval('#newsView b', n => n.length) === 0, 'no injected <b>'); ok(await g.$$eval('#newsView textarea', n => n.length) === 0, 'normal user has no news form');
+
+  // ---- new tools
+  const n = await mk(); await register(n, 'tooluser'); await search(n, 'coral bleaching');
+  // kind chips add a search word and only re-search images
+  const before = await n.$$eval('#paperList .card', x => x.length); const reqs = []; n.on('request', r => reqs.push(r.url()));
+  await n.click('#imgKinds .chip >> text=Diagram'); await n.waitForTimeout(500);
+  ok(reqs.some(u => u.includes('/api/search/images') && /q=coral(%20|\+)bleaching(%20|\+)diagram/.test(u)) && !reqs.some(u => u.includes('/api/search/papers')), 'chip searches images with the extra word, not papers');
+  ok(await n.$eval('#imgKinds .chip[aria-pressed=true]', e => e.textContent) === 'Diagram' && await n.$$eval('#paperList .card', x => x.length) === before, 'chip state, papers untouched');
+  // source check + bibliography
+  await n.click('#paperList .card h3 button >> text=Reef recovery'); await n.click('summary:has-text("Source check")');
+  const sig = await n.$eval('details.cite .sig', e => e.textContent); ok(sig.includes('Named authors') && sig.includes('No abstract here') && sig.includes('No free full text'), 'source check signals: ' + sig);
+  await n.click('text=📌 Pin'); await n.click('#tabRes'); await n.click('#paperList .card h3 button >> text=Crossref only paper'); await n.click('text=📌 Pin');
+  await n.click('#tabRes'); await n.click('#paperList .card h3 button >> text=Coral bleaching trends'); await n.click('text=📌 Pin');
+  await n.click('[data-vt=bib]'); const bib = await n.$eval('#vt-bib pre', e => e.textContent);
+  ok(bib.indexOf('Cruz') < bib.indexOf('Santos') && bib.split('\n\n').length === 3, 'bibliography A-Z, 3 entries: ' + bib.slice(0, 80));
+  await n.click('#vt-bib >> text=BibTeX'); ok((await n.$eval('#vt-bib pre', e => e.textContent)).startsWith('@article{'), 'bibliography BibTeX style'); await n.click('#vt-bib >> text=Copy all');
+  // graph: related images appear and show a credit
+  await n.click('#tabRes'); await n.click('#paperList .card h3 button >> text=Coral bleaching trends'); await n.click('text=Show graph'); await n.waitForSelector('#graphSvg .node'); await n.waitForSelector('#graphImgs .img');
+  ok(await n.$$eval('#graphImgs .img', x => x.length) === 3, 'graph shows related images');
+  await n.click('#graphImgs .img .thumb >> nth=0'); ok((await n.$eval('#graphImgView .attr', e => e.textContent)).includes('Source: Wikimedia Commons'), 'graph image credit line');
+  await n.click('#graphSvg .node >> nth=3'); await n.waitForTimeout(400); ok(await n.$eval('#graphWrap', e => !e.hidden) && (await n.$eval('#graphImgNote', e => e.textContent)).includes('Related X'), 'node click refreshes related images, graph stays');
+  // formulas
+  await n.click('[data-tl=formulas]'); await n.selectOption('#fSel', { label: 'Density = mass ÷ volume' }); await n.fill('#fv_m', '10'); await n.fill('#fv_V', '2'); await n.click('#fSolve');
+  ok(await n.$eval('#fOut', e => e.textContent) === 'ρ = 5 kg/m³', 'density formula: ' + await n.$eval('#fOut', e => e.textContent));
+  await n.fill('#fv_V', '0'); await n.click('#fSolve'); ok((await n.$eval('#fNote', e => e.textContent)).includes('Cannot solve'), 'division by zero handled');
+  await n.fill('#fv_V', ''); await n.fill('#fv_m', ''); await n.click('#fSolve'); ok((await n.$eval('#fNote', e => e.textContent)).includes('Fill in all but one'), 'needs exactly one empty box');
+  await n.selectOption('#fSel', { label: 'Kinetic energy = ½ × m × v²' }); await n.fill('#fv_E', '50'); await n.fill('#fv_m', '4'); await n.click('#fSolve'); ok(await n.$eval('#fOut', e => e.textContent) === 'v = 5 m/s', 'kinetic energy solves for v');
+  // review boxes: add 2 cards, review, persistence of box/due
+  await n.click('[data-tl=cards]'); for (const [f, b] of [['Q1', 'A1'], ['Q2', 'A2']]) { await n.fill('#cf', f); await n.fill('#cb', b); await n.click('#cardAdd'); }
+  ok(await n.$eval('#reviewStart', e => e.textContent) === 'Review due (2)', 'two cards due'); await n.click('#reviewStart');
+  await n.click('.flip'); await n.click('#quiz >> text=I knew it'); await n.click('.flip'); await n.click('#quiz >> text=Not yet');
+  ok(await n.$eval('#reviewStart', e => e.textContent) === 'Review due (1)', 'knew one -> not due; missed one stays due');
+  await n.click('.flip'); await n.click('#quiz >> text=I knew it');   // the missed one comes round again
+  ok((await n.$eval('#quiz', e => e.textContent)).includes('Review done') && await n.$eval('#reviewStart', e => e.textContent) === 'Review due (0)', 'review finishes');
+  await saved(n); await n.reload(); await n.waitForFunction(() => document.getElementById('authBtn').textContent.includes('tooluser')); await n.waitForTimeout(400); await n.click('[data-tl=cards]');
+  ok(await n.$eval('#reviewStart', e => e.textContent) === 'Review due (0)', 'review progress saved on the server');
+  await n.click('#cardList'); const lst = await n.$eval('#cardsAll', e => e.textContent); ok((lst.match(/Box 2 · due in 2 day/g) || []).length === 2, 'both cards moved to box 2 (the missed one was answered right on its second try): ' + lst);
+  // choose tools
+  await n.click('#toolsCfg'); await n.uncheck('#toolsPanel label:has-text("Timer") input'); await n.uncheck('#toolsPanel label:has-text("Units") input');
+  ok(!(await n.isVisible('[data-tl=timer]')) && !(await n.isVisible('[data-tl=units]')) && await n.isVisible('[data-tl=notes]'), 'tools can be hidden');
+  await n.reload(); await n.waitForTimeout(500); ok(!(await n.isVisible('[data-tl=timer]')), 'hidden tools remembered');
+  await n.click('#toolsCfg'); for (const t of ['Notes', 'Flashcards', 'Formulas', 'Grades']) await n.uncheck('#toolsPanel label:has-text("' + t + '") input').catch(() => {});
+  ok((await n.$$eval('[data-tl]', b => b.filter(x => !x.hidden).length)) >= 1, 'at least one tool always stays');
+  // timer shared between two tabs of the same browser
+  const ctx2 = await browser.newContext(); const t1 = await ctx2.newPage(), t2 = await ctx2.newPage(); await t1.goto(BASE); await t2.goto(BASE); await t1.click('[data-tl=timer]'); await t2.click('[data-tl=timer]');
+  await t1.selectOption('#tMode', '5'); await t2.waitForFunction(() => document.getElementById('tMode').value === '5'); await t1.click('#tStart'); await t2.waitForFunction(() => document.getElementById('clock').textContent !== '05:00' && /^04:5\d$/.test(document.getElementById('clock').textContent));
+  ok(true, 'second tab follows the timer start'); await t2.click('#tPause'); await t1.waitForTimeout(300); const c1 = await t1.$eval('#clock', e => e.textContent), c2 = await t2.$eval('#clock', e => e.textContent); await t1.waitForTimeout(900);
+  ok(c1 === c2 && c1 === await t1.$eval('#clock', e => e.textContent), 'pause in tab 2 stops tab 1: ' + c1 + ' ' + c2);
+  await t1.click('#tReset'); await t2.waitForFunction(() => document.getElementById('clock').textContent === '05:00'); ok(true, 'reset shared');
+  ok(n.csp.length === 0, 'no CSP violations with new tools: ' + n.csp.join('|'));
+  ok(n.errs.length === 0, 'no page errors (new tools): ' + n.errs.join('|'));
 
   // ---- bad login, wrong csrf
   const b = await mk(); await b.click('#authBtn'); await b.fill('#auUser', 'mark_demo'); await b.fill('#auPass', 'wrong-password'); await b.click('#auLogin'); await b.waitForFunction(() => document.getElementById('auErr').textContent !== '');

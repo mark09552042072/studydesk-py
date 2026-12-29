@@ -204,7 +204,7 @@ def test_project_crud_and_partial_save(new_client):
     c, pid = mk(new_client)
     assert c.put("/api/projects/" + pid, {"papers": [PAPER, PAPER | {"title": "Second"}], "images": [IMG], "cards": [{"f": "Q", "b": "A"}], "notes": "hello", "name": "Biology"}).status_code == 200
     p = c.get("/api/projects/" + pid).get_json()
-    assert p["name"] == "Biology" and p["notes"] == "hello" and [x["title"] for x in p["papers"]] == ["Coral bleaching trends", "Second"] and p["images"][0]["lc"] == "BY-SA" and p["cards"] == [{"f": "Q", "b": "A"}]
+    assert p["name"] == "Biology" and p["notes"] == "hello" and [x["title"] for x in p["papers"]] == ["Coral bleaching trends", "Second"] and p["images"][0]["lc"] == "BY-SA" and p["cards"] == [{"f": "Q", "b": "A", "box": 1, "due": 0}]
     c.put("/api/projects/" + pid, {"notes": "only notes changed"})
     p = c.get("/api/projects/" + pid).get_json()
     assert p["notes"] == "only notes changed" and len(p["papers"]) == 2 and len(p["cards"]) == 1  # untouched sections kept
@@ -227,10 +227,19 @@ def test_sanitizing(new_client):
     x = p["papers"][0]
     assert x["pdf"] == "" and x["url"] == "" and x["oa"] == "" and x["refs"] == ["W1011"] and len(x["abstract"]) == 6000
     assert len(p["images"]) == 1 and p["images"][0]["lc"] == "other" and len(p["images"][0]["title"]) == 200
-    assert p["cards"] == [{"f": "ok", "b": "ok"}] and len(p["notes"]) == 100000
+    assert p["cards"] == [{"f": "ok", "b": "ok", "box": 1, "due": 0}] and len(p["notes"]) == 100000
     big = c.put("/api/projects/" + pid, {"papers": [PAPER] * 500})
     assert big.status_code == 200 and len(c.get("/api/projects/" + pid).get_json()["papers"]) == 200
     assert c.c.put("/api/projects/" + pid, data="not json", headers={"X-CSRF": c.csrf, "Content-Type": "application/json"}).status_code == 400
+
+
+def test_review_boxes_and_paper_type(new_client):
+    c, pid = mk(new_client, "reviewer")
+    c.put("/api/projects/" + pid, {"cards": [{"f": "a", "b": "b", "box": 99, "due": -5}, {"f": "c", "b": "d", "box": 3, "due": 20500}, {"f": "e", "b": "f", "box": "x", "due": "y"}],
+                                   "papers": [PAPER | {"type": "preprint"}]})
+    p = c.get("/api/projects/" + pid).get_json()
+    assert [(x["box"], x["due"]) for x in p["cards"]] == [(5, 0), (3, 20500), (1, 0)]  # kept inside 1..5, never negative, junk falls back
+    assert p["papers"][0]["type"] == "preprint"
 
 
 def test_project_limit(new_client):
@@ -380,3 +389,20 @@ def test_init_db_idempotent(ctx):
     db.init_db()
     with ctx.app_context():
         assert db.connect().one("SELECT COUNT(*) AS n FROM users")["n"] == 0
+
+
+# ---------- home page ----------
+def test_home_page_and_assets(ctx):
+    c = ctx.test_client()
+    r = c.get("/home")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "What are you researching today?" in html
+    assert "<script>" not in html and " onclick=" not in html and "style=" not in html  # no inline scripts, handlers or style attributes (CSP)
+    assert "script-src 'self'" in r.headers["Content-Security-Policy"]
+    for path in ("/static/theme.js", "/static/home.js", "/static/home.css"):
+        assert c.get(path).status_code == 200
+    # Search tool is the first card, and the search page placeholder sends people to the workspace
+    assert html.index('data-tool="search"') < html.index('data-tool="workspace"')
+    r2 = c.get("/search?q=x&tab=images")
+    assert r2.status_code == 302 and r2.headers["Location"].endswith("/")
+    assert c.get("/").status_code == 200  # workspace untouched

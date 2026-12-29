@@ -58,11 +58,13 @@
         <button class="tab" role="tab" data-vt="images" aria-selected="true">Images</button>
         <button class="tab" role="tab" data-vt="graph" aria-selected="false">Graph</button>
         <button class="tab" role="tab" data-vt="pins" aria-selected="false">Pinned</button>
+        <button class="tab" role="tab" data-vt="bib" aria-selected="false">Bibliography</button>
       </div>
     </div>
     <div class="bd" id="visBody">
       <div id="vt-images">
         <div id="imgStatus" class="status" hidden></div>
+        <div class="chips" id="imgKinds" role="group" aria-label="Kind of image"></div>
         <div class="filters" id="imgFilters" hidden>
           <label>License <select id="licSel"><option value="all">All</option><option value="PD">Public domain</option><option value="BY">CC BY</option><option value="BY-SA">CC BY-SA</option></select></label>
           <label>Shape <select id="oriSel"><option value="all">Any</option><option value="land">Landscape (slides)</option><option value="port">Portrait (reports)</option></select></label>
@@ -78,9 +80,13 @@
           <svg id="graphSvg" viewBox="0 0 600 360" role="img" aria-label="Citation graph"></svg>
           <div class="legend"><span><i class="dot dot-ref"></i>Cited by this paper</span><span><i class="dot dot-rel"></i>Related</span><span><i class="dot dot-this"></i>This paper</span></div>
           <div class="tiny muted" id="graphCap">Click a circle to read that paper. The graph stays here.</div>
+          <div class="tiny muted graphimgs-note" id="graphImgNote"></div>
+          <div class="grid" id="graphImgs"></div>
+          <div id="graphImgView"></div>
         </div>
       </div>
       <div id="vt-pins" hidden></div>
+      <div id="vt-bib" hidden></div>
     </div>
   </section>
 
@@ -91,10 +97,14 @@
         <button class="tab" role="tab" data-tl="cards" aria-selected="false">Flashcards</button>
         <button class="tab" role="tab" data-tl="timer" aria-selected="false">Timer</button>
         <button class="tab" role="tab" data-tl="units" aria-selected="false">Units</button>
+        <button class="tab" role="tab" data-tl="formulas" aria-selected="false">Formulas</button>
         <button class="tab" role="tab" data-tl="grades" aria-selected="false">Grades</button>
       </div>
+      <span class="grow"></span>
+      <button class="btn small" id="toolsCfg" type="button" aria-expanded="false" aria-controls="toolsPanel" title="Choose which tools to show">⚙ Tools</button>
     </div>
     <div class="bd">
+      <div id="toolsPanel" class="out" hidden></div>
       <div class="tool on" id="tl-notes">
         <label for="notes">Scratchpad</label>
         <textarea id="notes" placeholder="Type notes. Pasted text gets the open paper's author and year added."></textarea>
@@ -114,7 +124,7 @@
           <span class="tiny muted" id="cardCount"></span></div>
         </div>
         <div id="quiz" class="out"><div class="empty pad8">No cards yet.</div></div>
-        <div class="row"><button class="btn small" id="quizStart" type="button">Quiz mode</button><button class="btn small" id="cardList" type="button">Show all cards</button></div>
+        <div class="row"><button class="btn small primary" id="reviewStart" type="button">Review due</button><button class="btn small" id="quizStart" type="button">Shuffle all</button><button class="btn small" id="cardList" type="button">Show all cards</button></div>
         <div id="cardsAll"></div>
       </div>
 
@@ -139,6 +149,14 @@
           <div><label for="uTo">To</label><select id="uTo"></select></div>
         </div>
         <div class="out"><div class="big" id="uOut">—</div><div class="tiny muted" id="uNote"></div></div>
+      </div>
+
+      <div class="tool" id="tl-formulas">
+        <label for="fSel">Formula</label>
+        <select id="fSel"></select>
+        <div id="fVars"></div>
+        <div class="row"><button class="btn small primary" id="fSolve" type="button">Solve for the empty box</button></div>
+        <div class="out"><div class="big" id="fOut">—</div><div class="tiny muted" id="fNote">Leave exactly one box empty. Use SI units (metres, kilograms, seconds). The Units tab can convert first.</div></div>
       </div>
 
       <div class="tool" id="tl-grades">
