@@ -1,0 +1,104 @@
+{# Shared page pieces: icon sprite, header, decorations, bottom bar, settings sheet. #}
+
+{% macro sprite() %}
+<svg class="sprite" aria-hidden="true" focusable="false"><defs>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="9" cy="9" r="1.4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 14v7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-quote" viewBox="0 0 24 24"><path d="M7 7h4v5a4 4 0 0 1-4 4M15 7h4v5a4 4 0 0 1-4 4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-copyright" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5a3.5 3.5 0 1 0 0 5"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><circle cx="6" cy="6" r="1.4"/><circle cx="12" cy="6" r="1.4"/><circle cx="18" cy="6" r="1.4"/><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/><circle cx="6" cy="18" r="1.4"/><circle cx="12" cy="18" r="1.4"/><circle cx="18" cy="18" r="1.4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5v13c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"/><path d="M12 6v13"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6zM19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></symbol>
+</defs></svg>
+{% endmacro %}
+
+{% macro ic(name, cls="") %}<svg class="ic {{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{% endmacro %}
+
+{# Logo mark: open book with a few sun rays #}
+{% macro logo() %}
+<svg viewBox="0 0 46 42" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <g class="rays"><path d="M23 3v6M13 6l3 5M33 6l-3 5"/></g>
+  <g class="bk"><path d="M4 14c6-2.2 12-1.4 19 2.2 7-3.6 13-4.4 19-2.2v22c-6-2.2-12-1.4-19 2.2-7-3.6-13-4.4-19-2.2z"/><path d="M23 16.2v22"/></g>
+</svg>
+{% endmacro %}
+
+{% macro top(back=False) %}
+<div class="top">
+  {% if back %}<a class="back" href="{{ url_for('home') }}" aria-label="Back to home">{{ ic('back') }}</a>{% endif %}
+  <a class="brand" href="{{ url_for('home') }}" aria-label="StudyDesk home">{{ logo() }}<span>StudyDesk</span></a>
+  <div class="modepill" role="group" aria-label="Light or dark mode">
+    <button type="button" class="ms" data-theme-set="light" aria-pressed="true" aria-label="Light mode">{{ ic('sun') }}</button>
+    <button type="button" class="mm" data-theme-set="dark" aria-pressed="false" aria-label="Dark mode">{{ ic('moon') }}</button>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro deco() %}
+<svg class="deco" viewBox="0 0 480 300" preserveAspectRatio="none" aria-hidden="true">
+  <path class="hill" d="M0 120C60 90 120 120 150 175 90 190 40 190 0 170z"/>
+  <path class="hill" d="M480 100C430 110 390 150 380 200c50-10 80-30 100-60z"/>
+</svg>
+{% endmacro %}
+
+{% macro leaf_path() %}<path d="M6 70C6 40 16 18 44 6c4 30-2 52-30 64zM30 70C26 52 34 36 58 28c2 20-6 36-28 42z"/>{% endmacro %}
+
+{% macro bnav(active) %}
+<div class="leaves" aria-hidden="true">
+  <svg class="l" viewBox="0 0 70 70">{{ leaf_path() }}</svg><svg class="r" viewBox="0 0 70 70">{{ leaf_path() }}</svg>
+</div>
+<nav class="bnav" aria-label="Main">
+  <a href="{{ url_for('home') }}"{% if active == 'home' %} aria-current="page"{% endif %}>{{ ic('home') }}<span>Home</span></a>
+  <a href="{{ url_for('search_page') }}"{% if active == 'search' %} aria-current="page"{% endif %}>{{ ic('search') }}<span>Search</span></a>
+  <a href="{{ url_for('workspace') }}"{% if active == 'library' %} aria-current="page"{% endif %}>{{ ic('folder') }}<span>My Library</span></a>
+  <button type="button" data-open="settings">{{ ic('sliders') }}<span>Settings</span></button>
+</nav>
+{% endmacro %}
+
+{% macro settings() %}
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+  <div class="grab"></div>
+  <div class="sh">{{ ic('sliders') }}<h2 id="settingsTitle">Settings</h2><button type="button" class="xbtn" data-close aria-label="Close settings">{{ ic('x') }}</button></div>
+
+  <h3>Color theme</h3>
+  <button type="button" class="opt" data-palette="paper" aria-pressed="false"><span class="dots" data-sw="paper"><i></i><i></i><i></i></span>Warm paper<span class="tick">{{ ic('check') }}</span></button>
+  <button type="button" class="opt" data-palette="navy" aria-pressed="false"><span class="dots" data-sw="navy"><i></i><i></i><i></i></span>Dark navy<span class="tick">{{ ic('check') }}</span></button>
+  <button type="button" class="opt" data-palette="fresh" aria-pressed="false"><span class="dots" data-sw="fresh"><i></i><i></i><i></i></span>Fresh light<span class="tick">{{ ic('check') }}</span></button>
+
+  <h3>Mode</h3>
+  <button type="button" class="opt" data-theme-set="light" aria-pressed="false">{{ ic('sun') }}Light<span class="tick">{{ ic('check') }}</span></button>
+  <button type="button" class="opt" data-theme-set="dark" aria-pressed="false">{{ ic('moon') }}Dark<span class="tick">{{ ic('check') }}</span></button>
+
+  <h3>Tools in the library</h3>
+  <p class="note">Switch off the tools you don't use. Your notes and cards are kept.</p>
+  <div id="toolSwitches"></div>
+
+  {% if login_enabled %}
+  <h3>Account</h3>
+  <div id="acct"><a class="btn block" id="acctLogin" href="{{ url_for('workspace') }}">Log in or sign up</a>
+    <p class="note" id="acctName" hidden></p><button type="button" class="btn block" id="logoutBtn" hidden>Log out</button></div>
+  {% endif %}
+  <p class="note mt">Your pins and notes are saved in this browser.</p>
+</div>
+{% endmacro %}

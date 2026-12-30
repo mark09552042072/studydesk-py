@@ -396,7 +396,7 @@ def test_home_page_and_assets(ctx):
     c = ctx.test_client()
     r = c.get("/home")
     html = r.get_data(as_text=True)
-    assert r.status_code == 200 and "What are you researching today?" in html
+    assert r.status_code == 200 and "StudyDesk home" in html
     assert "<script>" not in html and " onclick=" not in html and "style=" not in html  # no inline scripts, handlers or style attributes (CSP)
     assert "script-src 'self'" in r.headers["Content-Security-Policy"]
     for path in ("/static/theme.js", "/static/home.js", "/static/home.css"):
@@ -428,9 +428,9 @@ def test_login_switched_off_by_default(tmp_path, monkeypatch):
         assert r.status_code == 403 and "switched off" in r.get_json()["error"]
     assert c.delete("/api/me", json={"password": "x"}, headers=h).status_code == 403
     # no buttons for it on either page, and guest features still work
-    for path in ("/home", "/workspace"):
-        html = c.get(path).get_data(as_text=True)
-        assert 'class="no-login"' in html
+    assert 'class="no-login"' in c.get("/workspace").get_data(as_text=True)
+    home = c.get("/home").get_data(as_text=True)
+    assert "Log in" not in home and "acctLogin" not in home
     assert c.get("/api/projects").status_code == 401  # accounts-only API stays closed
     with a.app_context():
         import db
@@ -442,4 +442,5 @@ def test_login_can_be_switched_back_on(ctx):
     me = c.get("/api/me").get_json()
     r = c.post("/api/register", json={"username": "maria", "password": "correct-horse-9"}, headers={"X-CSRF": me["csrf"]})
     assert r.status_code in (200, 201)
-    assert 'class="no-login"' not in c.get("/home").get_data(as_text=True)
+    assert 'class="no-login"' not in c.get("/workspace").get_data(as_text=True)
+    assert "acctLogin" in c.get("/home").get_data(as_text=True)

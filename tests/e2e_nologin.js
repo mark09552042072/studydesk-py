@@ -15,8 +15,10 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL:', m); } 
   await p.goto(BASE + '/'); await p.waitForFunction(() => document.getElementById('recent').textContent !== 'Loading…');
   ok(new URL(p.url()).pathname === '/home', 'main address opens /home: ' + p.url());
   const vis = sel => p.$eval(sel, e => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0).catch(() => false);
-  ok(!(await vis('#loginBtn')) && !(await vis('#meWrap')) && !(await vis('#gwrap')), 'home: no login button, avatar or guest-account notice');
-  ok(!(await p.evaluate(() => document.body.innerText)).match(/log in|sign in|create account/i), 'home: no login wording anywhere');
+  ok(await p.$$eval('#acct, #acctLogin, #logoutBtn', n => n.length) === 0, 'home: no account section exists');
+  await p.click('.bnav [data-open=settings]'); await p.waitForSelector('#settings:not([hidden])');
+  ok(!(await p.evaluate(() => document.body.innerText)).match(/log in|sign in|create account|sign up/i), 'home and settings: no login wording anywhere');
+  await p.keyboard.press('Escape');
   const o = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
   ok(o.sw <= o.cw, 'no horizontal scroll');
   await p.screenshot({ path: '/tmp/shots/nologin_home.png' });
