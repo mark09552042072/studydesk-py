@@ -43,7 +43,7 @@ def fake_get_json(calls, url, params=None):
     if "api.openalex.org" in url:
         if "openalex" in FAIL:
             raise RuntimeError("down")
-        if params and "filter" in params:
+        if params and str(params.get("filter", "")).startswith("openalex:"):
             ids = params["filter"].split(":", 1)[1].split("|")
             return {"results": [w for w in REFS if w["id"].rsplit("/", 1)[1] in ids]}
         return OA

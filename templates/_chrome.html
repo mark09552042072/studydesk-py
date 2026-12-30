@@ -61,12 +61,7 @@
 </svg>
 {% endmacro %}
 
-{% macro leaf_path() %}<path d="M6 70C6 40 16 18 44 6c4 30-2 52-30 64zM30 70C26 52 34 36 58 28c2 20-6 36-28 42z"/>{% endmacro %}
-
 {% macro bnav(active) %}
-<div class="leaves" aria-hidden="true">
-  <svg class="l" viewBox="0 0 70 70">{{ leaf_path() }}</svg><svg class="r" viewBox="0 0 70 70">{{ leaf_path() }}</svg>
-</div>
 <nav class="bnav" aria-label="Main">
   <a href="{{ url_for('home') }}"{% if active == 'home' %} aria-current="page"{% endif %}>{{ ic('home') }}<span>Home</span></a>
   <a href="{{ url_for('search_page') }}"{% if active == 'search' %} aria-current="page"{% endif %}>{{ ic('search') }}<span>Search</span></a>

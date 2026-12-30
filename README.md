@@ -115,3 +115,6 @@ node tests/e2e_nologin.js                  # 10 checks with login switched off (
 ## Author
 
 *Your name, school, year.*
+
+## Search page (new)
+`/search?q=…&tab=articles|images`. Articles: date, sort, type and free-to-read chips; Advanced adds field of study, year range and search-inside-papers. Images: license, orientation, source and kind chips. All filters are listed at the top of `static/search.js` (`PAPER_FILTERS`, `IMAGE_FILTERS`). Previews show the abstract, a citation (APA/MLA/Chicago/BibTeX) and Pin. Checked with mocked services only (`tests/e2e_search.js`, 42 checks); the OpenAlex field and full-text filters have not been tried against the live service.

@@ -401,10 +401,10 @@ def test_home_page_and_assets(ctx):
     assert "script-src 'self'" in r.headers["Content-Security-Policy"]
     for path in ("/static/theme.js", "/static/home.js", "/static/home.css"):
         assert c.get(path).status_code == 200
-    # Search tool is the first card, and the search page placeholder sends people to the workspace
+    # Search tool is the first card, and the search page is its own page
     assert html.index('data-tool="search"') < html.index('data-tool="workspace"')
     r2 = c.get("/search?q=x&tab=images")
-    assert r2.status_code == 302 and r2.headers["Location"].endswith("/workspace")
+    assert r2.status_code == 200 and "search.js" in r2.get_data(as_text=True)
     assert c.get("/workspace").status_code == 200  # workspace moved here, untouched
 
 

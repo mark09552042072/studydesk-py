@@ -36,9 +36,14 @@ def throttle(kind, limit=40):
 def search_papers():
     q = query_arg()
     throttle("search")
-    out = upstream.cached(db(), "papers:" + q.lower(), lambda: upstream.search_papers(q))
+    f = upstream.clean_filters({k: request.args.get(k) for k in ("from", "to", "sort", "type", "field", "oa", "ft")})
+    try:
+        page = max(1, min(int(request.args.get("page", "1")), 20))
+    except ValueError:
+        page = 1
+    out = upstream.cached(db(), "papers:" + q.lower() + "|" + upstream.filter_key(f, page), lambda: upstream.search_papers(q, f, page))
     u = current_user()
-    if u:
+    if u and page == 1:
         c = db()
         last = c.one("SELECT query FROM search_history WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 1", (u["id"],))
         if not last or last["query"].lower() != q.lower():

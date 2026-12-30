@@ -1,0 +1,83 @@
+{% import "_chrome.html" as c with context %}<!doctype html>
+<html lang="en" data-palette="paper" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search: StudyDesk</title>
+<meta name="theme-color" content="#f8f2e4">
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='ui.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='search.css') }}">
+</head>
+<body>
+{{ c.sprite() }}
+<div class="app">
+  {{ c.deco() }}
+  {{ c.top(back=True) }}
+
+  <main class="inner">
+    <h1 class="sr">Search papers and images</h1>
+    <form class="sbox" id="sform" role="search" autocomplete="off">
+      <span class="lead">{{ c.ic('search') }}</span>
+      <label class="sr" for="q">Search</label>
+      <input id="q" type="search" placeholder="Search for articles, images…" maxlength="200" autocomplete="off">
+      <button class="go" type="submit" aria-label="Search">{{ c.ic('search') }}</button>
+    </form>
+
+    <div class="tabs2" role="group" aria-label="What to search">
+      <button type="button" id="tArt" aria-pressed="true">{{ c.ic('doc') }}Articles</button>
+      <button type="button" id="tImg" aria-pressed="false">{{ c.ic('image') }}Images</button>
+    </div>
+
+    <div class="segwrap">
+      <div class="seg" role="group" aria-label="Search mode">
+        <button type="button" data-mode="simple" aria-pressed="true">Simple</button>
+        <button type="button" data-mode="adv" aria-pressed="false">Advanced</button>
+      </div>
+    </div>
+
+    <section id="paperUI" aria-label="Article results">
+      <div class="fbar" id="paperFilters" role="group" aria-label="Article filters"></div>
+      <p class="count" id="count" aria-live="polite"></p>
+      <div class="status" id="pStatus" hidden></div>
+      <div id="paperList"></div>
+      <button class="btn block" type="button" id="moreBtn" hidden>Load more results</button>
+    </section>
+
+    <section id="imageUI" aria-label="Image results" hidden>
+      <div id="imgFilters" role="group" aria-label="Image filters"></div>
+      <p class="count" id="imgCount" aria-live="polite"></p>
+      <div class="status" id="iStatus" hidden></div>
+      <div class="igrid" id="imgGrid"></div>
+    </section>
+  </main>
+</div>
+
+{{ c.bnav('search') }}
+
+<div class="sheet" id="moreSheet" role="dialog" aria-modal="true" aria-labelledby="moreTitle" hidden>
+  <div class="grab"></div>
+  <div class="sh">{{ c.ic('filter') }}<h2 id="moreTitle">More Filters</h2><button type="button" class="xbtn" data-close aria-label="Close filters">{{ c.ic('x') }}</button></div>
+  <div id="moreBody"></div>
+  <button type="button" class="btn primary block" id="applyBtn">Apply</button>
+  <button type="button" class="btn block mt" id="clearBtn">Clear these filters</button>
+</div>
+
+<div class="sheet" id="paperSheet" role="dialog" aria-modal="true" aria-labelledby="paperSheetTitle" hidden>
+  <div class="grab"></div>
+  <div class="sh">{{ c.ic('doc') }}<h2 id="paperSheetTitle">Article Preview</h2><button type="button" class="xbtn" data-close aria-label="Close preview">{{ c.ic('x') }}</button></div>
+  <div id="paperSheetBody"></div>
+</div>
+
+<div class="sheet" id="imageSheet" role="dialog" aria-modal="true" aria-labelledby="imageSheetTitle" hidden>
+  <div class="grab"></div>
+  <div class="sh">{{ c.ic('image') }}<h2 id="imageSheetTitle">Image Preview</h2><button type="button" class="xbtn" data-close aria-label="Close preview">{{ c.ic('x') }}</button></div>
+  <div id="imageSheetBody"></div>
+</div>
+
+{{ c.settings() }}
+<script src="{{ url_for('static', filename='ui.js') }}"></script>
+<script src="{{ url_for('static', filename='citefmt.js') }}"></script>
+<script src="{{ url_for('static', filename='search.js') }}"></script>
+</body>
+</html>

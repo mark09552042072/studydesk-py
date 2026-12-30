@@ -181,14 +181,87 @@ def _email_param():
     return {"mailto": m} if m else {}
 
 
-def _papers_openalex(q):
-    d = get_json("https://api.openalex.org/works", {"search": q, "per-page": PAPER_LIMIT, "select": OA_SELECT, **_email_param()})
-    return [from_openalex(w) for w in d["results"]]
+FIELD_IDS = {str(i) for i in range(11, 37)}      # OpenAlex "fields" 11..36
+OA_TYPES = {"article": "article", "preprint": "preprint", "review": "review", "book-chapter": "book-chapter"}
+CR_TYPES = {"article": "journal-article", "preprint": "posted-content", "book-chapter": "book-chapter"}
 
 
-def _papers_crossref(q):
-    d = get_json("https://api.crossref.org/works", {"query": q, "rows": 10, "select": "DOI,title,author,issued,is-referenced-by-count,abstract,container-title,URL,type", **_email_param()})
-    return [from_crossref(w) for w in d["message"]["items"]]
+def clean_filters(f):
+    """Keep only values we understand; anything else is dropped."""
+    f = f or {}
+    out = {}
+    for k in ("from", "to"):
+        v = str(f.get(k) or "")
+        if re.fullmatch(r"(19|20)\d\d", v):
+            out[k] = v
+    if out.get("from") and out.get("to") and out["from"] > out["to"]:
+        out["from"], out["to"] = out["to"], out["from"]
+    if f.get("sort") in ("new", "cited"):
+        out["sort"] = f["sort"]
+    if f.get("type") in OA_TYPES:
+        out["type"] = f["type"]
+    if str(f.get("field") or "") in FIELD_IDS:
+        out["field"] = str(f["field"])
+    if f.get("oa") in (True, "1", 1):
+        out["oa"] = True
+    if f.get("ft") in (True, "1", 1):
+        out["ft"] = True
+    return out
+
+
+def filter_key(f, page):
+    return "|".join(k + "=" + str(f[k]) for k in sorted(f)) + "|p" + str(page)
+
+
+def _papers_openalex(q, f, page):
+    flt = []
+    if f.get("from"):
+        flt.append("from_publication_date:" + f["from"] + "-01-01")
+    if f.get("to"):
+        flt.append("to_publication_date:" + f["to"] + "-12-31")
+    if f.get("oa"):
+        flt.append("is_oa:true")
+    if f.get("type"):
+        flt.append("type:" + OA_TYPES[f["type"]])
+    if f.get("field"):
+        flt.append("primary_topic.field.id:" + f["field"])
+    params = {"per-page": PAPER_LIMIT, "page": page, "select": OA_SELECT, **_email_param()}
+    if f.get("ft"):
+        flt.append("fulltext.search:" + q.replace(",", " "))      # search inside the full text
+    else:
+        params["search"] = q
+    if flt:
+        params["filter"] = ",".join(flt)
+    if f.get("sort") == "cited":
+        params["sort"] = "cited_by_count:desc"
+    elif f.get("sort") == "new":
+        params["sort"] = "publication_date:desc"
+    d = get_json("https://api.openalex.org/works", params)
+    return {"items": [from_openalex(w) for w in d["results"]], "count": int((d.get("meta") or {}).get("count") or 0)}
+
+
+def crossref_can_help(f):
+    """Crossref cannot filter by field, open access or full text, so those use OpenAlex only."""
+    return not (f.get("field") or f.get("oa") or f.get("ft") or f.get("type") in ("review",))
+
+
+def _papers_crossref(q, f, page):
+    flt = []
+    if f.get("from"):
+        flt.append("from-pub-date:" + f["from"])
+    if f.get("to"):
+        flt.append("until-pub-date:" + f["to"])
+    if f.get("type"):
+        flt.append("type:" + CR_TYPES[f["type"]])
+    params = {"query": q, "rows": 10, "offset": (page - 1) * 10, "select": "DOI,title,author,issued,is-referenced-by-count,abstract,container-title,URL,type", **_email_param()}
+    if flt:
+        params["filter"] = ",".join(flt)
+    if f.get("sort") == "cited":
+        params.update(sort="is-referenced-by-count", order="desc")
+    elif f.get("sort") == "new":
+        params.update(sort="issued", order="desc")
+    d = get_json("https://api.crossref.org/works", params)
+    return {"items": [from_crossref(w) for w in d["message"]["items"]], "count": int(d["message"].get("total-results") or 0)}
 
 
 def _run_two(fa, na, fb, nb):
@@ -204,9 +277,28 @@ def _run_two(fa, na, fb, nb):
     return res, notes
 
 
-def search_papers(q):
-    res, notes = _run_two(lambda: _papers_openalex(q), "OpenAlex", lambda: _papers_crossref(q), "Crossref")
-    return {"papers": merge_papers(res), "notes": notes}
+def search_papers(q, f=None, page=1):
+    f = clean_filters(f)
+    page = max(1, min(int(page or 1), 20))
+    jobs = [(lambda: _papers_openalex(q, f, page), "OpenAlex")]
+    skipped = ""
+    if crossref_can_help(f):
+        jobs.append((lambda: _papers_crossref(q, f, page), "Crossref"))
+    else:
+        skipped = "Crossref skipped: it cannot use these filters."
+    notes, res = [], []
+    with ThreadPoolExecutor(max_workers=2) as ex:
+        futs = [(ex.submit(fn), name) for fn, name in jobs]
+        for fut, name in futs:
+            try:
+                res.append((name, fut.result(timeout=TIMEOUT + 5)))
+            except Exception:
+                notes.append(name + " did not answer")
+    papers = merge_papers([r["items"] for _, r in res])
+    oa_count = next((r["count"] for n, r in res if n == "OpenAlex"), 0)
+    cr_count = next((r["count"] for n, r in res if n == "Crossref"), 0)
+    return {"papers": papers, "notes": notes, "info": [skipped] if skipped else [], "count": max(oa_count, cr_count),
+            "sources": [n for n, _ in res], "page": page, "more": any(len(r["items"]) >= 10 for _, r in res)}
 
 
 # ---------- images ----------

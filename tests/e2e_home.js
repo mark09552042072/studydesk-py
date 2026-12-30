@@ -73,8 +73,8 @@ const SHOT = process.env.SHOTS || '';
   await g.click('.seg [data-mode=adv]'); ok(await g.evaluate(() => localStorage.getItem('studydesk_mode')) === 'adv', 'advanced saved');
   await g.click('#tImg'); ok((await g.$eval('#q', e => e.placeholder)).includes('images') && await g.evaluate(() => localStorage.getItem('studydesk_tab')) === 'images', 'images tab saved');
   await g.fill('#q', 'solar system'); await g.press('#q', 'Enter');
-  await g.waitForURL(u => u.pathname === '/workspace');
-  ok(true, 'search opens the search page (placeholder: workspace for now)');
+  await g.waitForURL(u => u.pathname === '/search');
+  ok(g.url().includes('q=solar%20system') && g.url().includes('tab=images'), 'search opens the search page with query and tab: ' + g.url());
   await load(g); await g.fill('#q', ''); await g.press('#q', 'Enter'); ok(g.url().endsWith('/home'), 'empty search does nothing');
   ok(g.errs.length === 0 && g.csp.length === 0, 'no errors / CSP violations (guest): ' + g.errs.concat(g.csp).join(' ; '));
 

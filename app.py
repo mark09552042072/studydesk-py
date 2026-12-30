@@ -71,8 +71,7 @@ def create_app():
 
     @app.get("/search")
     def search_page():
-        # Placeholder until the new search page is built (session 2): opens the workspace.
-        return redirect(url_for("workspace"))
+        return render_template("search.html")
 
     @app.get("/healthz")
     def healthz():
