@@ -3,7 +3,7 @@
    textContent (never innerHTML). The page has no inline scripts or styles (see the CSP header). */
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const safeUrl = u => { try { const x = new URL(u); return x.protocol === "https:" ? x.href : ""; } catch { return ""; } };
+const safeUrl = u => { if (typeof u === "string" && /^\/img\/[\w-]+\/(prev|small|large)$/.test(u)) return u; try { const x = new URL(u); return x.protocol === "https:" ? x.href : ""; } catch { return ""; } };
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const normTitle = t => String(t||"").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -278,7 +278,7 @@ function runSearch(q){ $("q").value = q; $("sform").requestSubmit(); }
 $("sform").addEventListener("submit", async ev => {
   ev.preventDefault(); const q = $("q").value.trim(); if (q.length < 2) return;
   const my = ++searchSeq; lastQuery = q; $("tInfo").textContent = "Topic: " + q;
-  status("paperStatus", "Searching OpenAlex and Crossref…"); status("imgStatus", "Searching Wikimedia Commons and NASA…");
+  status("paperStatus", "Searching OpenAlex, arXiv and Crossref…"); status("imgStatus", "Searching Pixabay, Openverse and NASA…");
   showLeft("res"); histLoaded = false;
   const enc = encodeURIComponent(q);
   const [pa, im] = await Promise.all([

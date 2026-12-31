@@ -27,11 +27,12 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
   let g = await mk();
   ok(await g.$eval('#saveState', e => e.textContent) === 'Saved in this browser only', 'guest label');
   await search(g, 'coral bleaching');
-  ok(await g.$$eval('#paperList .card', n => n.length) === 3, 'guest: 3 papers via server');
-  ok(await g.$$eval('#imgGrid .img', n => n.length) === 3, 'guest: 3 images');
-  await g.click('#paperList .card h3 button >> nth=0');
+  ok(await g.$$eval('#paperList .card', n => n.length) === 4, 'guest: 4 papers via server');
+  ok(await g.$$eval('#imgGrid .img', n => n.length) === 5, 'guest: 5 images');
+  await g.click('#paperList .card:has-text("satellites") h3 button');
   const keys = await g.$$eval('#absText .key', n => n.map(x => x.textContent.trim()));
   ok(keys.length === 2 && keys[0].startsWith('We found'), 'highlight in browser');
+  await g.click('#tabRes'); await g.click('#paperList .card h3 button >> text=Coral bleaching trends');
   const apa = await g.$eval('.cite pre', e => e.textContent);
   ok(apa === 'Santos, M., & Lee Jr, J. (2020). Coral bleaching trends. Journal of Reefs. https://doi.org/10.1/w1001', 'browser APA: ' + apa);
   await g.click('text=Show graph'); await g.waitForSelector('#graphSvg .node'); ok(await g.$$eval('#graphSvg .node', n => n.length) === 5, 'graph from server has 5 nodes');
@@ -120,8 +121,8 @@ const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000
   await n.click('#vt-bib >> text=BibTeX'); ok((await n.$eval('#vt-bib pre', e => e.textContent)).startsWith('@article{'), 'bibliography BibTeX style'); await n.click('#vt-bib >> text=Copy all');
   // graph: related images appear and show a credit
   await n.click('#tabRes'); await n.click('#paperList .card h3 button >> text=Coral bleaching trends'); await n.click('text=Show graph'); await n.waitForSelector('#graphSvg .node'); await n.waitForSelector('#graphImgs .img');
-  ok(await n.$$eval('#graphImgs .img', x => x.length) === 3, 'graph shows related images');
-  await n.click('#graphImgs .img .thumb >> nth=0'); ok((await n.$eval('#graphImgView .attr', e => e.textContent)).includes('Source: Wikimedia Commons'), 'graph image credit line');
+  ok(await n.$$eval('#graphImgs .img', x => x.length) === 5, 'graph shows related images');
+  await n.click('#graphImgs .img .thumb >> nth=0'); ok((await n.$eval('#graphImgView .attr', e => e.textContent)).includes('Source: Pixabay'), 'graph image credit line');
   await n.click('#graphSvg .node >> nth=3'); await n.waitForTimeout(400); ok(await n.$eval('#graphWrap', e => !e.hidden) && (await n.$eval('#graphImgNote', e => e.textContent)).includes('Related X'), 'node click refreshes related images, graph stays');
   // formulas
   await n.click('[data-tl=formulas]'); await n.selectOption('#fSel', { label: 'Density = mass ÷ volume' }); await n.fill('#fv_m', '10'); await n.fill('#fv_V', '2'); await n.click('#fSolve');

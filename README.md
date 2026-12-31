@@ -12,7 +12,7 @@ Built for Cosmo Hacks 2026 (student life theme). Python (Flask) + SQL (PostgreSQ
 
 ## What it does
 
-- **One search, four open sources.** Papers from OpenAlex and Crossref, images from Wikimedia Commons and the NASA Image and Video Library. The server merges duplicates and keeps working if one source is down (it says which one).
+- **One search, four open sources.** Papers from OpenAlex, arXiv and Crossref (the same search code as Sturch), images from Pixabay, Openverse and the NASA Image and Video Library. The server merges duplicates and keeps working if one source is down (it says which one).
 - **Three-pane workspace** (tabs on a phone): results and reader on the left, images / citation graph / pinned items top-right, notes and tools bottom-right.
 - **Key-sentence highlighter** (fixed wording rules, no AI), **APA 7 / MLA 9 / Chicago / BibTeX** citations, and a **credit line** for every image with license filters and landscape/portrait filters.
 - **Source check** for every paper: plain facts from the record (named authors, year, DOI, venue, free full text, citations, preprint warning). Signals, not a quality score.
@@ -38,7 +38,7 @@ Built for Cosmo Hacks 2026 (student life theme). Python (Flask) + SQL (PostgreSQ
 
 ## Relationship to earlier work (disclosure)
 
-The author also made **Sturch**, an academic paper search site, which was submitted to a different hackathon. StudyDesk is a separate project that was started on 26 December 2026, inside the Cosmo Hacks building window. It is a new code base: no Sturch files were copied. The overlap is the idea of searching OpenAlex and Crossref for papers. What is new here: image search with licenses and credit lines, the citation graph, the project workspace and tools, share links, the study pack, accounts and cloud-saved projects. The commit history shows this.
+The author also made **Sturch**, an academic paper search site, which was submitted to a different hackathon. StudyDesk is a separate project that was started on 26 December 2026, inside the Cosmo Hacks building window. It is a new code base: no Sturch files were copied. The overlap is the idea of searching OpenAlex, arXiv and Crossref for papers. What is new here: image search with licenses and credit lines, the citation graph, the project workspace and tools, share links, the study pack, accounts and cloud-saved projects. The commit history shows this.
 
 ## Declaration of AI use
 
@@ -63,7 +63,7 @@ With no `DATABASE_URL` it uses a local SQLite file (`studydesk.db`).
 2. **Render:** New → Web Service → connect the GitHub repo.
    - Build command: `pip install -r requirements.txt`
    - Start command: `gunicorn app:app --workers 2 --threads 4 --timeout 60`
-   - Environment variables: `DATABASE_URL` (the string above), `FLASK_SECRET_KEY` (a long random value), `ADMIN_USERNAME` (the username you will register to post news), optional `CONTACT_EMAIL` (identifies your traffic politely to OpenAlex and Crossref; keep it out of the repo).
+   - Environment variables: `DATABASE_URL` (the string above), `FLASK_SECRET_KEY` (a long random value), `ADMIN_USERNAME` (the username you will register to post news), optional `CONTACT_EMAIL` (identifies your traffic politely to OpenAlex, arXiv and Crossref; keep it out of the repo).
 3. The tables are created automatically on first start. You can also run `python manage.py init-db`.
 4. Open the site, create the admin account with the same username as `ADMIN_USERNAME`, and post a news item.
 
@@ -110,7 +110,7 @@ node tests/e2e_nologin.js                  # 10 checks with login switched off (
 
 ## Data sources
 
-[OpenAlex](https://openalex.org), [Crossref](https://www.crossref.org), [Wikimedia Commons](https://commons.wikimedia.org), [NASA Image and Video Library](https://images.nasa.gov). None of them is affiliated with this project.
+[OpenAlex](https://openalex.org), [Crossref](https://www.crossref.org), [Pixabay](https://pixabay.com), [Openverse](https://openverse.org), [arXiv](https://arxiv.org), [NASA Image and Video Library](https://images.nasa.gov). None of them is affiliated with this project.
 
 ## Author
 
@@ -118,3 +118,8 @@ node tests/e2e_nologin.js                  # 10 checks with login switched off (
 
 ## Search page (new)
 `/search?q=…&tab=articles|images`. Articles: date, sort, type and free-to-read chips; Advanced adds field of study, year range and search-inside-papers. Images: license, orientation, source and kind chips. All filters are listed at the top of `static/search.js` (`PAPER_FILTERS`, `IMAGE_FILTERS`). Previews show the abstract, a citation (APA/MLA/Chicago/BibTeX) and Pin. Checked with mocked services only (`tests/e2e_search.js`, 42 checks); the OpenAlex field and full-text filters have not been tried against the live service.
+
+### Search engines (copied from Sturch and PicFinder)
+- **Articles** use the same search code as Sturch (`sturch/`: `core.py` sources, `engine.py` filters and ranking, `searchhelp.py` synonyms and operators, `searchplus.py` match labels, `service.py` the search flow). OpenAlex + arXiv + Crossref, "exact phrase", `a OR b`, `-word`, `intitle:`, `author:`, Strong/Partial/Weak match labels. Smart search is left out. Like Sturch, abstracts are shown only when the source allows it (arXiv and openly licensed papers), so some papers show no abstract.
+- **Pictures** use the same code as PicFinder (`pics.py`): Pixabay (needs `PIXABAY_API_KEY`), Openverse, plus NASA. Pixabay and Openverse pictures are downloaded once and served from this site (`/img/<id>/<size>`), kept 24 hours, never hot-linked. Wikimedia Commons is no longer used.
+- Tests use fake services only (`tests/fixtures.py`). Nothing has been checked against the live services from the build machine.

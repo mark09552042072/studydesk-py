@@ -9,6 +9,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import api
+import pics
 import auth
 import cite as C
 import db as database
@@ -42,6 +43,7 @@ def create_app():
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(api.bp)
+    app.register_blueprint(pics.bp)
     if os.environ.get("STUDYDESK_SKIP_INIT") != "1":
         database.init_db()
 

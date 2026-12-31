@@ -6,28 +6,30 @@
   var KEY = "studydesk_v2", RECENT_KEY = "studydesk_recent", YEAR = new Date().getFullYear();
 
   /* ---------------- filter lists (edit here to add filters) ---------------- */
-  var FIELDS = [["11", "Agricultural and Biological Sciences"], ["12", "Arts and Humanities"], ["13", "Biochemistry, Genetics and Molecular Biology"], ["14", "Business, Management and Accounting"], ["15", "Chemical Engineering"], ["16", "Chemistry"], ["17", "Computer Science"], ["18", "Decision Sciences"], ["19", "Earth and Planetary Sciences"], ["20", "Economics, Econometrics and Finance"], ["21", "Energy"], ["22", "Engineering"], ["23", "Environmental Science"], ["24", "Immunology and Microbiology"], ["25", "Materials Science"], ["26", "Mathematics"], ["27", "Medicine"], ["28", "Neuroscience"], ["29", "Nursing"], ["30", "Pharmacology, Toxicology and Pharmaceutics"], ["31", "Physics and Astronomy"], ["32", "Psychology"], ["33", "Social Sciences"], ["34", "Veterinary"], ["35", "Dentistry"], ["36", "Health Professions"]];
   var PAPER_FILTERS = [   // mode "simple" = chip bar (both modes); "adv" = "More filters" sheet (Advanced only)
     { key: "date", mode: "simple", type: "select", options: [["", "Any date"], ["1", "Past year"], ["5", "Past 5 years"], ["10", "Past 10 years"]] },
-    { key: "sort", mode: "simple", type: "select", options: [["", "Sort: Relevance"], ["new", "Sort: Newest"], ["cited", "Sort: Most cited"]] },
-    { key: "type", mode: "simple", type: "select", options: [["", "Type: All"], ["article", "Type: Journal article"], ["preprint", "Type: Preprint"], ["review", "Type: Review"], ["book-chapter", "Type: Book chapter"]] },
+    { key: "sort", mode: "simple", type: "select", options: [["", "Sort: Best match"], ["recent", "Sort: Newest"], ["cited", "Sort: Most cited"]] },
+    { key: "kind", mode: "simple", type: "select", options: [["", "Type: All"], ["journal", "Type: Journal article"], ["review", "Type: Review"]] },
     { key: "oa", mode: "simple", type: "toggle", label: "Free to read only" },
-    { key: "field", mode: "adv", type: "select", label: "Field of study", options: [["", "All fields"]].concat(FIELDS) },
+    { key: "where", mode: "adv", type: "select", label: "Search in", options: [["", "Title and abstract"], ["title", "Title only"], ["abstract", "Abstract only"], ["fulltext", "Inside the paper (full text)"]] },
     { key: "from", mode: "adv", type: "year", label: "Year from" },
     { key: "to", mode: "adv", type: "year", label: "Year to" },
-    { key: "ft", mode: "adv", type: "toggle", label: "Search inside papers", hint: "Find keywords in the full text of articles." }
+    { key: "sources", mode: "adv", type: "checks", label: "Sources", options: [["openalex", "OpenAlex"], ["arxiv", "arXiv"], ["crossref", "Crossref"]] },
+    { key: "country", mode: "adv", type: "toggle", label: "Philippines-related papers", hint: "Papers by Philippine authors or about the Philippines.", on: "PH" }
   ];
-  var IMAGE_FILTERS = [   // single choice per row; tap again to clear. search:true = adds words to the search
-    { key: "lic", label: "License", icon: "copyright", options: [["PD", "Public domain"], ["BY", "CC BY"], ["BY-SA", "CC BY-SA"]] },
-    { key: "ori", label: "Orientation", icon: "image", options: [["land", "Landscape"], ["port", "Portrait"], ["sq", "Square"]] },
-    { key: "src", label: "Source", icon: "globe", options: [["commons", "Wikimedia Commons"], ["nasa", "NASA"]] },
-    { key: "kind", label: "Kind", icon: "grid", search: true, options: [["diagram", "Diagram"], ["map", "Map"], ["chart graph", "Chart"], ["anatomy", "Anatomy"]] }
+  var IMAGE_FILTERS = [   // one choice per row; tap again to clear.  server: sent to the search; search: adds words to the search; otherwise filters the shown list
+    { key: "src", label: "Source", icon: "globe", server: true, options: [["pixabay", "Pixabay"], ["openverse", "Openverse"], ["nasa", "NASA"]] },
+    { key: "type", label: "Type", icon: "image", server: true, options: [["photo", "Photo"], ["illustration", "Illustration"], ["vector", "Vector"]] },
+    { key: "ori", label: "Orientation", icon: "grid", server: true, options: [["horizontal", "Landscape"], ["vertical", "Portrait"]] },
+    { key: "lic", label: "License", icon: "copyright", options: [["PD", "Public domain"], ["BY", "CC BY"], ["BY-SA", "CC BY-SA"], ["PIX", "Pixabay license"]] },
+    { key: "cat", label: "Topic", icon: "book", server: true, options: [["science", "Science"], ["education", "Education"], ["nature", "Nature"], ["animals", "Animals"], ["places", "Places"], ["health", "Health"], ["computer", "Computer"]] },
+    { key: "kind", label: "Kind", icon: "chart", search: true, options: [["diagram", "Diagram"], ["map", "Map"], ["chart graph", "Chart"], ["anatomy", "Anatomy"]] }
   ];
 
   /* ---------------- state ---------------- */
   var params = new URLSearchParams(location.search);
   var state = { q: (params.get("q") || "").trim(), tab: params.get("tab") === "images" ? "images" : "articles", mode: SD.lsGet("studydesk_mode") === "adv" ? "adv" : "simple" };
-  var pf = {}, imf = {}, page = 1, seqP = 0, seqI = 0, papers = [], images = [], loadedP = "", loadedI = "";
+  var pf = {}, imf = {}, page = 1, ipage = 1, seqP = 0, seqI = 0, papers = [], images = [], loadedP = "", loadedI = "";
   var stored = SD.lsGet("studydesk_tab"); if (!params.get("tab") && stored === "images") state.tab = "images";
 
   /* ---------------- helpers ---------------- */
@@ -88,7 +90,7 @@
   function pinButton(list, item, same, slim) { var b = btn("btn", "pin", "Pin"); wirePin(b, list, item, same, slim); pinButtons.push({ btn: b, list: list, item: item }); return b; }
 
   /* ---------------- filter bar (articles) ---------------- */
-  function activeCount() { return PAPER_FILTERS.filter(function (f) { return f.mode === "adv" && pf[f.key]; }).length; }
+  function activeCount() { return PAPER_FILTERS.filter(function (f) { return f.mode === "adv" && (f.type === "checks" ? (pf[f.key] || []).length && (pf[f.key] || []).length < f.options.length : pf[f.key]); }).length; }
   function buildPaperFilters() {
     var bar = $("paperFilters"); bar.replaceChildren();
     PAPER_FILTERS.filter(function (f) { return f.mode === "simple"; }).forEach(function (f) {
@@ -109,7 +111,7 @@
     }
   }
   function buildMoreSheet() {
-    var body = $("moreBody"); body.replaceChildren(); body._get = {};
+    var body = $("moreBody"); body.replaceChildren(); body._get = {}; body._reset = {};
     var years = el("div", "yrs");
     PAPER_FILTERS.filter(function (f) { return f.mode === "adv"; }).forEach(function (f) {
       var wrap = el("div", "fld");
@@ -117,30 +119,46 @@
         var id = "mf-" + f.key, lab = el("label", "t", f.label); lab.htmlFor = id; var s = el("select"); s.id = id;
         var opts = f.type === "year" ? [["", "Any year"]].concat(Array.from({ length: YEAR - 1899 }, function (_, i) { var y = String(YEAR - i); return [y, y]; })) : f.options;
         opts.forEach(function (o) { var op = el("option", "", o[1]); op.value = o[0]; if ((pf[f.key] || "") === o[0]) op.selected = true; s.append(op); });
-        wrap.append(lab, s); body._get[f.key] = function () { return s.value; };
+        wrap.append(lab, s); body._get[f.key] = function () { return s.value; }; body._reset[f.key] = "";
         (f.type === "year" ? years : body).append(wrap);
         if (f.key === "from") body.append(years);
       } else if (f.type === "toggle") {
         var t = el("div", "tg"), d = el("div"), cb = el("input"); cb.type = "checkbox"; cb.id = "mf-" + f.key; cb.checked = !!pf[f.key];
         var l = el("label", "", ""); l.htmlFor = cb.id; l.append(el("b", "", f.label)); if (f.hint) l.append(el("small", "", f.hint)); d.append(l); t.append(d, cb);
-        body.append(t); body._get[f.key] = function () { return cb.checked; };
+        body.append(t); body._get[f.key] = function () { return cb.checked ? (f.on || true) : ""; }; body._reset[f.key] = "";
+      } else if (f.type === "checks") {
+        var chosen = pf[f.key] && pf[f.key].length ? pf[f.key] : f.options.map(function (o) { return o[0]; }), boxes = [];
+        wrap.append(el("div", "t", f.label));
+        f.options.forEach(function (o) {
+          var r = el("label", "tg"), cb2 = el("input"); cb2.type = "checkbox"; cb2.value = o[0]; cb2.checked = chosen.indexOf(o[0]) >= 0; boxes.push(cb2);
+          var d2 = el("div"); d2.append(el("b", "", o[1])); r.append(d2, cb2); wrap.append(r);
+        });
+        body.append(wrap);
+        body._get[f.key] = function () { var v = boxes.filter(function (x) { return x.checked; }).map(function (x) { return x.value; }); return v.length === boxes.length || !v.length ? [] : v; };
+        body._reset[f.key] = [];
       }
     });
   }
   $("applyBtn").addEventListener("click", function () { var g = $("moreBody")._get; Object.keys(g).forEach(function (k) { pf[k] = g[k](); }); SD.closeSheet(); buildPaperFilters(); runPapers(); });
-  $("clearBtn").addEventListener("click", function () { var g = $("moreBody")._get; Object.keys(g).forEach(function (k) { pf[k] = ""; }); SD.closeSheet(); buildPaperFilters(); runPapers(); });
+  $("clearBtn").addEventListener("click", function () { var g = $("moreBody")._reset; Object.keys(g).forEach(function (k) { pf[k] = g[k]; }); SD.closeSheet(); buildPaperFilters(); runPapers(); });
 
   function apiParams() {
     var u = new URLSearchParams(), n = parseInt(pf.date, 10);
     u.set("q", state.q);
     if (pf.from || pf.to) { if (pf.from) u.set("from", pf.from); if (pf.to) u.set("to", pf.to); }
     else if (n) u.set("from", String(YEAR - n));
-    ["sort", "type", "field"].forEach(function (k) { if (pf[k]) u.set(k, pf[k]); });
-    if (pf.oa) u.set("oa", "1"); if (pf.ft) u.set("ft", "1");
+    ["sort", "kind", "where", "country"].forEach(function (k) { if (pf[k]) u.set(k, pf[k]); });
+    if (pf.sources && pf.sources.length) u.set("sources", pf.sources.join(","));
+    if (pf.oa) u.set("oa", "1");
     return u;
   }
 
   /* ---------------- article results ---------------- */
+  function matchBadge(p) {
+    if (!p.match || !p.match.label) return null;
+    var b = el("span", "badge match " + (p.match.level || "")); b.append(ic(p.match.level === "strong" ? "check" : "search"), document.createTextNode(p.match.label));
+    if (p.match.reason) b.title = p.match.reason; return b;
+  }
   function paperCard(p) {
     var card = el("article", "pc"), tile = el("div", "tile"); tile.append(ic("doc"));
     var head = el("div"), h = el("h3", "", p.title); head.append(h, el("div", "meta", authorLine(p, 3) + (p.year ? " (" + p.year + ")" : "") + (p.venue ? " • " + p.venue : "")));
@@ -148,7 +166,10 @@
     if (p.pdf) { var o = el("span", "badge good"); o.append(ic("unlock"), document.createTextNode("Open access")); bd.append(o); }
     var tn = typeName(p.type); if (tn) { var tb = el("span", "badge"); tb.append(ic("doc"), document.createTextNode(tn)); bd.append(tb); }
     var cb = el("span", "badge"); cb.append(ic("chart"), document.createTextNode((p.cited || 0).toLocaleString() + " citations")); bd.append(cb);
+    var mb = matchBadge(p); if (mb) bd.append(mb);
     head.append(bd); card.append(tile, head);
+    if (p.match && p.match.level !== "strong" && (p.missing || []).length) card.append(el("p", "why", "Missing: " + p.missing.join(", ")));
+    else if (p.via) card.append(el("p", "why", "Matched through a similar word: " + p.via));
     if (p.abstract) card.append(el("p", "snip", snippet(p.abstract)));
     var acts = el("div", "acts"), pv = btn("btn", "eye", "Preview"), ct = btn("btn", "quote", "Cite");
     pv.addEventListener("click", function () { openPaper(p, false); }); ct.addEventListener("click", function () { openPaper(p, true); });
@@ -172,9 +193,13 @@
       status("pStatus", notes.length ? notes.join(". ") + "." : "", (d.notes || []).length ? (papers.length ? "warn" : "err") : "warn");
       $("count").textContent = papers.length ? (d.count ? "About " + d.count.toLocaleString() + " results from " : "Results from ") + (d.sources || []).join(" + ") : "";
       renderPapers(); $("moreBtn").hidden = !d.more || !papers.length;
+      var dm = $("didYou"); dm.hidden = true; dm.replaceChildren();
+      if (d.did_you_mean && page === 1) { dm.hidden = false; dm.append(document.createTextNode("Did you mean "), (function () { var a = el("button", "linkbtn", d.did_you_mean); a.type = "button"; a.addEventListener("click", function () { $("q").value = d.did_you_mean; $("sform").requestSubmit(); }); return a; })(), document.createTextNode("?")); }
+      if (d.relaxed && page === 1) status("pStatus", (document.getElementById("pStatus").textContent + " Few exact matches, so some results have only some of your words.").trim(), "warn");
     }, function (e) { if (my !== seqP) return; status("pStatus", e.message || "Search failed.", "err"); });
   }
   $("moreBtn").addEventListener("click", function () { page++; runPapers(true); });
+  $("imgMore").addEventListener("click", function () { ipage++; runImages(true); });
 
   /* ---------------- paper preview sheet ---------------- */
   var CITE_STYLES = [["apa", "APA"], ["mla", "MLA"], ["chicago", "Chicago"], ["bib", "BibTeX"]];
@@ -186,8 +211,11 @@
     if (p.pdf) { var o = el("span", "badge good"); o.append(ic("unlock"), document.createTextNode("Open access")); bd.append(o); }
     var tn = typeName(p.type); if (tn) { var tb = el("span", "badge"); tb.append(ic("doc"), document.createTextNode(tn)); bd.append(tb); }
     var cb = el("span", "badge"); cb.append(ic("chart"), document.createTextNode((p.cited || 0).toLocaleString() + " citations")); bd.append(cb);
+    var mb = matchBadge(p); if (mb) bd.append(mb);
+    if (p.src) bd.append(el("span", "badge", p.src));
     info.append(bd); pv.append(tile, info); body.append(pv);
-    body.append(el("h3", "", "Abstract")); body.append(el("div", "abs", p.abstract || "No abstract is available from these sources. Open the source to read the paper."));
+    if (p.match && p.match.reason) body.append(el("p", "why", p.match.reason));
+    body.append(el("h3", "", "Abstract")); body.append(el("div", "abs", p.abstract || "No abstract is shown here: the source did not send one, or it does not allow us to show it. Open the source to read the paper."));
     var style = "apa", box = el("div", "citebox"), row = el("div", "row3"), styles = el("div", "styles");
     styles.setAttribute("role", "group"); styles.setAttribute("aria-label", "Citation style");
     function draw() { box.textContent = Cite.cite(p, style); Array.prototype.forEach.call(styles.children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.s === style)); }); }
@@ -200,9 +228,8 @@
   }
 
   /* ---------------- images ---------------- */
-  function srcKey(im) { return im.src === "Wikimedia Commons" ? "commons" : "nasa"; }
   function oriOf(im) { if (!im.w || !im.h) return ""; var r = im.w / im.h; return r > 1.05 ? "land" : r < 0.95 ? "port" : "sq"; }
-  function licName(im) { return im.lc === "PD" ? "Public domain" : im.lc === "other" ? (im.license || "Other license") : "CC " + im.lc; }
+  function licName(im) { return im.lc === "PD" ? "Public domain" : im.lc === "PIX" ? "Pixabay license" : im.lc === "other" ? (im.license || "Other license") : "CC " + im.lc; }
   function buildImageFilters() {
     var box = $("imgFilters"); box.replaceChildren();
     IMAGE_FILTERS.forEach(function (f) {
@@ -212,7 +239,7 @@
         c.addEventListener("click", function () {
           imf[f.key] = imf[f.key] === o[0] ? "" : o[0];
           Array.prototype.forEach.call(row.querySelectorAll(".chip"), function (x) { x.setAttribute("aria-pressed", String(x === c && !!imf[f.key])); });
-          if (f.search) runImages(); else renderImages();
+          if (f.search || f.server) runImages(); else renderImages();
         });
         row.append(c);
       });
@@ -223,7 +250,7 @@
     var c = el("div", "ic-card"), ph = el("button", "ph"); ph.type = "button"; ph.setAttribute("aria-label", "Preview " + im.title);
     var img = el("img"); img.src = SD.safeUrl(im.thumb); img.alt = im.title; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
     img.addEventListener("load", function () { if (!im.w) { im.w = img.naturalWidth; im.h = img.naturalHeight; if (imf.ori) renderImages(); } });
-    var lb = el("span", "lb"); lb.append(ic("copyright"), document.createTextNode(im.lc === "other" ? "License" : im.lc)); ph.append(img, lb);
+    var lb = el("span", "lb"); lb.append(ic("copyright"), document.createTextNode(im.lc === "other" ? "License" : im.lc === "PIX" ? "Pixabay" : im.lc)); ph.append(img, lb);
     ph.addEventListener("click", function () { openImage(im); });
     c.append(ph, el("b", "", im.title), el("small", "", (im.creator && im.creator !== "Unknown" ? "Photo: " + im.creator : "Credit: " + im.src)), pinButton("images", im, sameImage, null));
     return c;
@@ -232,22 +259,27 @@
     var grid = $("imgGrid"); grid.replaceChildren();
     var list = images.filter(function (im) {
       if (imf.lic && im.lc !== imf.lic) return false;
-      if (imf.src && srcKey(im) !== imf.src) return false;
       if (imf.ori) { var o = oriOf(im); if (o && o !== imf.ori) return false; }
       return true;
     });
-    $("imgCount").textContent = images.length ? "Showing " + list.length + " of " + images.length + " images from Wikimedia Commons and NASA" : "";
+    $("imgCount").textContent = images.length ? "Showing " + list.length + " of " + images.length + " pictures from Pixabay, Openverse and NASA" : "";
     if (!list.length) { if (loadedI) grid.append(el("p", "empty", images.length ? "No images match these filters." : "No images found. Try different words.")); return; }
     list.forEach(function (im) { grid.append(imageCard(im)); });
   }
-  function runImages() {
-    if (state.q.length < 2) { status("iStatus", ""); $("imgGrid").replaceChildren(); $("imgCount").textContent = ""; return; }
-    var my = ++seqI, q = (state.q + " " + (imf.kind || "")).trim();
-    status("iStatus", "Searching images…"); $("imgGrid").replaceChildren();
-    SD.api("GET", "/api/search/images?q=" + encodeURIComponent(q)).then(function (d) {
-      if (my !== seqI) return; loadedI = state.q; images = d.images || [];
-      var notes = (d.notes || []).map(function (x) { return x.replace(/[.]$/, ""); });
-      status("iStatus", notes.length ? notes.join(". ") + "." : "", notes.length ? (images.length ? "warn" : "err") : "");
+  function runImages(more) {
+    if (state.q.length < 2) { status("iStatus", ""); $("imgGrid").replaceChildren(); $("imgCount").textContent = ""; $("imgMore").hidden = true; return; }
+    if (!more) { ipage = 1; images = []; $("imgGrid").replaceChildren(); }
+    var my = ++seqI, q = (state.q + " " + (imf.kind || "")).trim(), u = new URLSearchParams({ q: q });
+    IMAGE_FILTERS.forEach(function (f) { if (f.server && imf[f.key]) u.set(f.key, imf[f.key]); });
+    if (ipage > 1) u.set("page", String(ipage));
+    status("iStatus", more ? "Loading more…" : "Searching pictures…"); $("imgMore").hidden = true;
+    SD.api("GET", "/api/search/images?" + u.toString()).then(function (d) {
+      if (my !== seqI) return; loadedI = state.q;
+      var have = {}; images.forEach(function (x) { have[x.thumb] = 1; });
+      (d.images || []).forEach(function (x) { if (!have[x.thumb]) { have[x.thumb] = 1; images.push(x); } });
+      var notes = (d.notes || []).concat(d.info || []).map(function (x) { return x.replace(/[.]$/, ""); });
+      status("iStatus", notes.length ? notes.join(". ") + "." : "", (d.notes || []).length ? (images.length ? "warn" : "err") : "warn");
+      $("imgMore").hidden = !d.more || !images.length;
       renderImages();
     }, function (e) { if (my !== seqI) return; status("iStatus", e.message || "Search failed.", "err"); });
   }

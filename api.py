@@ -5,6 +5,7 @@ from flask import Blueprint, Response, abort, jsonify, request
 
 import cite as C
 import pack
+import pics
 import upstream
 from auth import body, current_user, err, is_admin, login_required
 from db import db, new_id, now, rate_hit, sortable_id
@@ -12,7 +13,7 @@ from db import db, new_id, now, rate_hit, sortable_id
 bp = Blueprint("api", __name__)
 OA_ID = re.compile(r"^W\d{3,12}$")
 TOKEN = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
-LIC = {"PD", "BY", "BY-SA", "other"}
+LIC = {"PD", "BY", "BY-SA", "PIX", "other"}
 
 
 def ip():
@@ -36,7 +37,7 @@ def throttle(kind, limit=40):
 def search_papers():
     q = query_arg()
     throttle("search")
-    f = upstream.clean_filters({k: request.args.get(k) for k in ("from", "to", "sort", "type", "field", "oa", "ft")})
+    f = upstream.clean_filters({k: request.args.get(k) for k in ("from", "to", "sort", "kind", "where", "oa", "sources", "country")})
     try:
         page = max(1, min(int(request.args.get("page", "1")), 20))
     except ValueError:
@@ -57,7 +58,11 @@ def search_papers():
 def search_images():
     q = query_arg()
     throttle("search")
-    return jsonify(upstream.cached(db(), "images:" + q.lower(), lambda: upstream.search_images(q)))
+    try:
+        page = max(1, min(int(request.args.get("page", "1")), 20))
+    except ValueError:
+        page = 1
+    return jsonify(pics.search_images(q, {k: request.args.get(k) for k in ("src", "type", "ori", "cat")}, page))
 
 
 @bp.get("/api/graph/<oa_id>")
@@ -91,6 +96,12 @@ def https(x):
     return upstream.safe_url(x)[:600]
 
 
+def own_or_https(x):
+    """An https link, or one of our own picture links (/img/<id>/<size>)."""
+    x = str(x or "")
+    return x if re.fullmatch(r"/img/(\d{1,12}|ov_[0-9a-f-]{36})/(prev|small|large)", x) else https(x)
+
+
 def num(x, lo=0, hi=10**9):
     try:
         return max(lo, min(hi, int(x)))
@@ -113,11 +124,11 @@ def clean_paper(p):
 
 
 def clean_image(i):
-    if not isinstance(i, dict) or not https(i.get("thumb")):
+    if not isinstance(i, dict) or not own_or_https(i.get("thumb")):
         return None
     lc = s(i.get("lc"), 10)
     return {"src": s(i.get("src"), 60), "title": s(i.get("title"), 200) or "Untitled", "creator": s(i.get("creator"), 200), "year": s(i.get("year"), 10),
-            "license": s(i.get("license"), 200), "lc": lc if lc in LIC else "other", "thumb": https(i.get("thumb")), "full": https(i.get("full")),
+            "license": s(i.get("license"), 200), "lc": lc if lc in LIC else "other", "thumb": own_or_https(i.get("thumb")), "full": own_or_https(i.get("full")),
             "page": https(i.get("page")), "w": num(i.get("w"), 0, 100000), "h": num(i.get("h"), 0, 100000)}
 
 

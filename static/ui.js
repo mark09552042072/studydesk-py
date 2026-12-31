@@ -22,7 +22,7 @@
       });
     });
   }
-  function safeUrl(u) { return typeof u === "string" && /^https:\/\//i.test(u) ? u : ""; }
+  function safeUrl(u) { return typeof u === "string" && (/^https:\/\//i.test(u) || /^\/img\/[\w-]+\/(prev|small|large)$/.test(u)) ? u : ""; }
   function ago(sec) {
     var t = Number(sec) * 1000; if (!t) return "";
     var s = Math.max(0, (Date.now() - t) / 1000);

@@ -14,6 +14,15 @@ import upstream  # noqa: E402
 import fixtures  # noqa: E402
 
 calls = []
+import pics  # noqa: E402
+import sturch.core  # noqa: E402
+os.environ["PIXABAY_API_KEY"] = "test-key"
+pics.CACHE_DIR = tempfile.mkdtemp()
+import time as _t, types as _ty  # noqa: E402
+pics.time = _ty.SimpleNamespace(time=_t.time, sleep=lambda s: None)
+pics._http_get = fixtures.fake_http_get
+sturch.core.requests = fixtures.fake_requests()
+sturch.core._arxiv_wait = lambda: True
 upstream.get_json = lambda url, params=None: fixtures.fake_get_json(calls, url, params)
 pack.fetch_image = fixtures.fake_fetch_image
 appmod.create_app().run(port=5055, threaded=True)

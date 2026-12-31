@@ -78,7 +78,7 @@
     }
     $("nPapers").textContent = (project && project.papers || []).length; $("nImages").textContent = (project && project.images || []).length;
     $("stats").hidden = false;
-    if (project && project.name) $("statNote").textContent = "Counted from your project “" + project.name + "”. Sources: OpenAlex, Crossref, Wikimedia Commons, NASA.";
+    if (project && project.name) $("statNote").textContent = "Counted from your project “" + project.name + "”. Sources: OpenAlex, arXiv, Crossref, Pixabay, Openverse, NASA.";
   }
 
   function guestProject() {

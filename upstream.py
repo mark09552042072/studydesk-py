@@ -1,6 +1,6 @@
 """Talks to the four open sources, cleans their answers into one shape and caches them.
 
-Papers: OpenAlex + Crossref.  Images: Wikimedia Commons + NASA Image and Video Library.
+Papers: Sturch search (OpenAlex + arXiv + Crossref).  Images: Pixabay + Openverse + NASA Image and Video Library.
 Nothing here writes or rewrites text with AI. Text is only cleaned (tags removed) and merged.
 """
 import json
@@ -181,9 +181,13 @@ def _email_param():
     return {"mailto": m} if m else {}
 
 
-FIELD_IDS = {str(i) for i in range(11, 37)}      # OpenAlex "fields" 11..36
-OA_TYPES = {"article": "article", "preprint": "preprint", "review": "review", "book-chapter": "book-chapter"}
-CR_TYPES = {"article": "journal-article", "preprint": "posted-content", "book-chapter": "book-chapter"}
+# Search filters are Sturch's own (sturch/engine.py read_filters). StudyDesk names -> Sturch names:
+#   from/to -> year_from/year_to, sort (match|recent|cited), kind (journal|review), where (title|abstract|both|fulltext),
+#   oa -> oa_only, sources (openalex,arxiv,crossref), country (two-letter code, e.g. PH)
+SORTS = {"match": "match", "recent": "recent", "cited": "cited"}
+KINDS = {"journal", "review"}
+WHERES = {"title", "abstract", "both", "fulltext"}
+SOURCES = {"openalex", "arxiv", "crossref"}
 
 
 def clean_filters(f):
@@ -196,16 +200,20 @@ def clean_filters(f):
             out[k] = v
     if out.get("from") and out.get("to") and out["from"] > out["to"]:
         out["from"], out["to"] = out["to"], out["from"]
-    if f.get("sort") in ("new", "cited"):
+    if f.get("sort") in SORTS and f["sort"] != "match":
         out["sort"] = f["sort"]
-    if f.get("type") in OA_TYPES:
-        out["type"] = f["type"]
-    if str(f.get("field") or "") in FIELD_IDS:
-        out["field"] = str(f["field"])
+    if f.get("kind") in KINDS:
+        out["kind"] = f["kind"]
+    if f.get("where") in WHERES and f["where"] != "both":
+        out["where"] = f["where"]
     if f.get("oa") in (True, "1", 1):
         out["oa"] = True
-    if f.get("ft") in (True, "1", 1):
-        out["ft"] = True
+    src = [x for x in str(f.get("sources") or "").split(",") if x in SOURCES]
+    if src and set(src) != SOURCES:
+        out["sources"] = ",".join(sorted(set(src)))
+    c = str(f.get("country") or "").upper()
+    if re.fullmatch(r"[A-Z]{2}", c):
+        out["country"] = c
     return out
 
 
@@ -213,92 +221,39 @@ def filter_key(f, page):
     return "|".join(k + "=" + str(f[k]) for k in sorted(f)) + "|p" + str(page)
 
 
-def _papers_openalex(q, f, page):
-    flt = []
-    if f.get("from"):
-        flt.append("from_publication_date:" + f["from"] + "-01-01")
-    if f.get("to"):
-        flt.append("to_publication_date:" + f["to"] + "-12-31")
-    if f.get("oa"):
-        flt.append("is_oa:true")
-    if f.get("type"):
-        flt.append("type:" + OA_TYPES[f["type"]])
-    if f.get("field"):
-        flt.append("primary_topic.field.id:" + f["field"])
-    params = {"per-page": PAPER_LIMIT, "page": page, "select": OA_SELECT, **_email_param()}
-    if f.get("ft"):
-        flt.append("fulltext.search:" + q.replace(",", " "))      # search inside the full text
-    else:
-        params["search"] = q
-    if flt:
-        params["filter"] = ",".join(flt)
-    if f.get("sort") == "cited":
-        params["sort"] = "cited_by_count:desc"
-    elif f.get("sort") == "new":
-        params["sort"] = "publication_date:desc"
-    d = get_json("https://api.openalex.org/works", params)
-    return {"items": [from_openalex(w) for w in d["results"]], "count": int((d.get("meta") or {}).get("count") or 0)}
-
-
-def crossref_can_help(f):
-    """Crossref cannot filter by field, open access or full text, so those use OpenAlex only."""
-    return not (f.get("field") or f.get("oa") or f.get("ft") or f.get("type") in ("review",))
-
-
-def _papers_crossref(q, f, page):
-    flt = []
-    if f.get("from"):
-        flt.append("from-pub-date:" + f["from"])
-    if f.get("to"):
-        flt.append("until-pub-date:" + f["to"])
-    if f.get("type"):
-        flt.append("type:" + CR_TYPES[f["type"]])
-    params = {"query": q, "rows": 10, "offset": (page - 1) * 10, "select": "DOI,title,author,issued,is-referenced-by-count,abstract,container-title,URL,type", **_email_param()}
-    if flt:
-        params["filter"] = ",".join(flt)
-    if f.get("sort") == "cited":
-        params.update(sort="is-referenced-by-count", order="desc")
-    elif f.get("sort") == "new":
-        params.update(sort="issued", order="desc")
-    d = get_json("https://api.crossref.org/works", params)
-    return {"items": [from_crossref(w) for w in d["message"]["items"]], "count": int(d["message"].get("total-results") or 0)}
-
-
-def _run_two(fa, na, fb, nb):
-    """Run two lookups at the same time. A failure of one becomes a note, not a crash."""
-    notes, res = [], []
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        futs = [(ex.submit(fa), na), (ex.submit(fb), nb)]
-        for f, name in futs:
-            try:
-                res.append(f.result(timeout=TIMEOUT + 5))
-            except Exception:
-                notes.append(name + " did not answer")
-    return res, notes
+def _sturch_paper(p):
+    """One Sturch result -> the paper shape the whole StudyDesk uses."""
+    oa_id = str(p.get("openalex_id") or "")
+    oa_id = oa_id.replace("https://openalex.org/", "") if oa_id.startswith("https://openalex.org/") else ""
+    doi = re.sub(r"^https?://doi\.org/", "", str(p.get("doi") or ""), flags=re.I).lower()
+    src = str(p.get("data_source") or "").split(" ")[0]
+    link = safe_url(re.sub(r"^http://", "https://", str(p.get("oa_url") or "")))
+    m = p.get("match") or {}
+    return {
+        "oa": oa_id, "doi": doi, "title": _s(html_to_text(p.get("title") or "Untitled"), 400),
+        "authors": [a for a in (split_name(x) for x in (p.get("authors") or [])[:60]) if a["family"]],
+        "year": p.get("year") or "", "venue": _s(p.get("journal")), "cited": int(p.get("citations") or 0),
+        "abstract": _s(p.get("abstract"), 6000), "pdf": link if p.get("is_oa") else "",
+        "url": ("https://doi.org/" + doi) if doi else (link or ""), "refs": [], "related": [],
+        "type": _s(p.get("type"), 40), "src": src or "OpenAlex",
+        "match": {"level": _s(m.get("level"), 10), "label": _s(m.get("label"), 40), "reason": _s(m.get("reason"), 300)} if m else None,
+        "via": _s(p.get("via"), 60), "missing": [_s(x, 40) for x in (p.get("missing") or [])[:8]],
+    }
 
 
 def search_papers(q, f=None, page=1):
+    """Sturch's search (sturch/service.py). Returns the same answer shape the pages already use."""
+    from sturch import service
     f = clean_filters(f)
     page = max(1, min(int(page or 1), 20))
-    jobs = [(lambda: _papers_openalex(q, f, page), "OpenAlex")]
-    skipped = ""
-    if crossref_can_help(f):
-        jobs.append((lambda: _papers_crossref(q, f, page), "Crossref"))
-    else:
-        skipped = "Crossref skipped: it cannot use these filters."
-    notes, res = [], []
-    with ThreadPoolExecutor(max_workers=2) as ex:
-        futs = [(ex.submit(fn), name) for fn, name in jobs]
-        for fut, name in futs:
-            try:
-                res.append((name, fut.result(timeout=TIMEOUT + 5)))
-            except Exception:
-                notes.append(name + " did not answer")
-    papers = merge_papers([r["items"] for _, r in res])
-    oa_count = next((r["count"] for n, r in res if n == "OpenAlex"), 0)
-    cr_count = next((r["count"] for n, r in res if n == "Crossref"), 0)
-    return {"papers": papers, "notes": notes, "info": [skipped] if skipped else [], "count": max(oa_count, cr_count),
-            "sources": [n for n, _ in res], "page": page, "more": any(len(r["items"]) >= 10 for _, r in res)}
+    args = {"sources": f.get("sources", ""), "year_from": f.get("from"), "year_to": f.get("to"), "oa": "1" if f.get("oa") else "",
+            "sort": f.get("sort", "match"), "field": f.get("where", "both"), "kind": f.get("kind", ""), "country": f.get("country", "")}
+    r = service.run_search(q, page, args)
+    papers = [_sturch_paper(p) for p in r["results"]]
+    return {"papers": papers, "notes": list(r.get("source_notes") or []), "info": [x for x in [r.get("operators_note")] if x],
+            "count": int(r.get("total") or 0), "sources": list(r.get("sources_used") or []), "page": page,
+            "more": len(papers) >= 10 and not r.get("operators_note"), "did_you_mean": _s(r.get("did_you_mean"), 200),
+            "relaxed": bool(r.get("relaxed")), "highlight": [_s(w, 40) for w in (r.get("highlight") or [])[:20]]}
 
 
 # ---------- images ----------
@@ -313,31 +268,8 @@ def lic_class(name):
     return "other"
 
 
-def _images_commons(q):
-    d = get_json("https://commons.wikimedia.org/w/api.php", {
-        "action": "query", "generator": "search", "gsrnamespace": 6, "gsrlimit": IMAGE_LIMIT, "gsrsearch": q + " filetype:bitmap",
-        "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 500, "format": "json"})
-    pages = sorted(((d.get("query") or {}).get("pages") or {}).values(), key=lambda p: p.get("index", 0))
-    out = []
-    for pg in pages:
-        ii = (pg.get("imageinfo") or [None])[0]
-        if not ii or not re.match(r"^image/(jpeg|png|gif|webp)", ii.get("mime") or ""):
-            continue
-        m = ii.get("extmetadata") or {}
-        val = lambda k: html_to_text((m.get(k) or {}).get("value"))
-        lic = val("LicenseShortName") or val("UsageTerms")
-        thumb = safe_url(ii.get("thumburl") or ii.get("url"))
-        if not thumb:
-            continue
-        yr = re.search(r"\d{4}", val("DateTimeOriginal") or val("DateTime") or "")
-        out.append({"src": "Wikimedia Commons", "title": _s(re.sub(r"\.[a-z]+$", "", (pg.get("title") or "").replace("File:", "", 1), flags=re.I).replace("_", " "), 200),
-                    "creator": _s(val("Artist") or val("Credit") or "Unknown", 200), "year": yr.group(0) if yr else "", "license": _s(lic or "Unknown", 120), "lc": lic_class(lic),
-                    "thumb": thumb, "full": safe_url(ii.get("url")), "page": safe_url(ii.get("descriptionurl")), "w": int(ii.get("width") or 0), "h": int(ii.get("height") or 0)})
-    return out
-
-
-def _images_nasa(q):
-    d = get_json("https://images-api.nasa.gov/search", {"q": q, "media_type": "image", "page_size": 12})
+def _images_nasa(q, page=1):
+    d = get_json("https://images-api.nasa.gov/search", {"q": q, "media_type": "image", "page_size": 12, "page": page})
     out = []
     for it in ((d.get("collection") or {}).get("items") or []):
         data = (it.get("data") or [None])[0]
@@ -353,19 +285,6 @@ def _images_nasa(q):
                     "year": str(data.get("date_created") or "")[:4], "license": "NASA media (generally not copyrighted; check NASA guidelines)", "lc": "PD",
                     "thumb": thumb, "full": thumb, "page": ("https://images.nasa.gov/details/" + quote(str(nid), safe="")) if nid else "", "w": 0, "h": 0})
     return out
-
-
-def search_images(q):
-    res, notes = _run_two(lambda: _images_commons(q), "Wikimedia Commons", lambda: _images_nasa(q), "NASA")
-    c = next((r for r in res if r and r[0]["src"] == "Wikimedia Commons"), [])
-    n = next((r for r in res if r and r[0]["src"] != "Wikimedia Commons"), [])
-    mix = []
-    for i in range(max(len(c), len(n))):
-        if i < len(c):
-            mix.append(c[i])
-        if i < len(n):
-            mix.append(n[i])
-    return {"images": mix, "notes": notes}
 
 
 # ---------- graph ----------

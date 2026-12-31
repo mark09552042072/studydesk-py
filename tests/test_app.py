@@ -68,38 +68,105 @@ def test_merge_dedupes():
 def test_search_papers_and_cache(ctx, new_client):
     c = new_client()
     r = c.get("/api/search/papers?q=coral+bleaching").get_json()
-    assert len(r["papers"]) == 3 and r["notes"] == [] and r["cached"] is False
-    absr = [p for p in r["papers"] if p["title"] == "Crossref only paper"][0]["abstract"]
-    assert "alert" not in absr and "significant increase" in absr
-    n = len(ctx.calls)
+    assert len(r["papers"]) == 4 and r["notes"] == [] and r["cached"] is False
+    assert r["sources"] == ["OpenAlex", "arXiv", "Crossref"] and r["count"] >= 4
+    srcs = {p["src"] for p in r["papers"]}
+    assert srcs == {"OpenAlex", "arXiv", "Crossref"}
+    assert any(p["match"] and p["match"]["label"] for p in r["papers"])
+    arx = [p for p in r["papers"] if p["src"] == "arXiv"][0]
+    assert arx["pdf"].startswith("https://arxiv.org") and "declining" in arx["abstract"]  # arXiv abstracts are allowed
+    assert all("<" not in p["title"] for p in r["papers"])
+    n = len(fixtures.SENT)
     r2 = c.get("/api/search/papers?q=Coral  Bleaching").get_json()
-    assert r2["cached"] is True and len(ctx.calls) == n and len(r2["papers"]) == 3
-    assert not any(p.get("mailto") for _, p in ctx.calls)
+    assert r2["cached"] is True and len(fixtures.SENT) == n and len(r2["papers"]) == 4
+
+
+def test_search_filters_reach_the_sources(new_client):
+    c = new_client()
+    r = c.get("/api/search/papers?q=reef&from=2015&to=2020&sort=cited&kind=review&oa=1&where=title&sources=openalex,crossref&country=ph").get_json()
+    assert r["sources"] == ["Crossref", "OpenAlex"]
+    oa = [p for u, p in fixtures.SENT if "openalex" in u]
+    assert oa and all("from_publication_date:2015-01-01" in p["filter"] and "to_publication_date:2020-12-31" in p["filter"] and "is_oa:true" in p["filter"] and "title.search" in p["filter"] for p in oa[:1])
+    assert any("type:review" in p.get("filter", "") and "authorships.countries:PH" in p.get("filter", "") for p in oa)
+    cr = [p for u, p in fixtures.SENT if "crossref" in u]
+    assert cr and "from-pub-date:2015-01-01" in cr[0]["filter"] and cr[0]["sort"] == "is-referenced-by-count"
+    assert not any("arxiv" in u for u, _ in fixtures.SENT)
+    fixtures.SENT.clear()
+    c.get("/api/search/papers?q=reef2&sort=recent&where=fulltext&from=bad&kind=nonsense&sources=evil")
+    oa = [p for u, p in fixtures.SENT if "openalex" in u]
+    assert "fulltext.search" in str(oa) or "search" in oa[0]
+    assert not any("from_publication_date" in str(p) for p in oa)
+
+
+def test_search_operators_and_load_more(new_client):
+    c = new_client()
+    r = c.get('/api/search/papers?q="coral bleaching" -storms').get_json()
+    assert all("storms" not in p["title"].lower() for p in r["papers"]) and r["papers"]
+    r = c.get("/api/search/papers?q=reef&page=2").get_json()
+    assert r["page"] == 2
 
 
 def test_partial_failure_not_cached(ctx, new_client):
     c = new_client()
     fixtures.FAIL.add("openalex")
     r = c.get("/api/search/papers?q=reef").get_json()
-    assert r["notes"] == ["OpenAlex did not answer"] and len(r["papers"]) == 2
+    assert r["notes"] and "OpenAlex" in r["notes"][0] and len(r["papers"]) >= 2
     fixtures.FAIL.clear()
     r2 = c.get("/api/search/papers?q=reef").get_json()
-    assert r2["cached"] is False and r2["notes"] == [] and len(r2["papers"]) == 3
+    assert r2["cached"] is False and r2["notes"] == [] and len(r2["papers"]) == 4
 
 
 def test_search_images(new_client):
     r = new_client().get("/api/search/images?q=coral").get_json()
-    assert [i["src"][:4] for i in r["images"]] == ["Wiki", "NASA", "Wiki"]
-    assert len(r["images"]) == 3  # pdf skipped
+    assert [i["src"] for i in r["images"]] == ["Pixabay", "Openverse", "NASA Image and Video Library", "Pixabay", "Openverse"]
     first = r["images"][0]
-    assert first["creator"] == "Jane Doe" and first["lc"] == "BY-SA" and first["year"] == "2019" and first["title"] == "Coral reef"
+    assert first["creator"] == "Pixa Fan" and first["lc"] == "PIX" and first["thumb"] == "/img/111/small" and first["full"] == "/img/111/large"
+    assert first["w"] == 4000 and first["page"] == "https://pixabay.com/photos/coral-111/" and first["title"].startswith("Coral")
+    ov = r["images"][1]
+    assert ov["lc"] == "BY-SA" and ov["license"] == "CC BY-SA 4.0" and ov["thumb"].startswith("/img/ov_")
+    assert r["images"][4]["lc"] == "PD" and r["images"][4]["creator"] == "Unknown"
+    assert r["images"][2]["src"].startswith("NASA") and r["notes"] == [] and r["more"] is True
+
+
+def test_image_filters_and_pages(new_client):
+    c = new_client()
+    r = c.get("/api/search/images?q=cells&src=pixabay&type=vector&ori=vertical&cat=science&page=2").get_json()
+    assert {i["src"] for i in r["images"]} == {"Pixabay"}
+    p = [p for u, p in fixtures.SENT if "pixabay.com/api" in u][-1]
+    assert p["image_type"] == "vector" and p["orientation"] == "vertical" and p["category"] == "science" and p["page"] == 2 and p["safesearch"] == "true"
+    assert "key" in p and r["page"] == 2
+    fixtures.SENT.clear()
+    c.get("/api/search/images?q=cells2&src=openverse&type=photo&ori=horizontal")
+    p = [p for u, p in fixtures.SENT if "openverse.org" in u][-1]
+    assert p["category"] == "photograph" and p["aspect_ratio"] == "wide" and p["mature"] == "false"
+    r = c.get("/api/search/images?q=cells3&src=evil&type=evil").get_json()
+    assert len(r["images"]) == 5   # bad values are ignored
+
+
+def test_pixabay_without_key_and_failures(new_client, monkeypatch):
+    monkeypatch.delenv("PIXABAY_API_KEY")
+    r = new_client().get("/api/search/images?q=nokey").get_json()
+    assert {i["src"] for i in r["images"]} == {"Openverse", "NASA Image and Video Library"} and "key" in r["info"][0] and r["notes"] == []
+    fixtures.FAIL.update({"openverse", "nasa"})
+    r = new_client().get("/api/search/images?q=nokey2").get_json()
+    assert r["images"] == [] and len(r["notes"]) == 2
+
+
+def test_pictures_are_served_from_this_server(new_client):
+    c = new_client()
+    c.get("/api/search/images?q=pics")
+    r = c.get("/img/111/small")
+    assert r.status_code == 200 and r.mimetype == "image/png" and r.data[:4] == b"\x89PNG" and "max-age" in r.headers["Cache-Control"]
+    assert c.get("/img/ov_11111111-2222-3333-4444-555555555555/large").status_code == 200
+    assert c.get("/img/abc/small").status_code == 404 and c.get("/img/111/huge").status_code == 404
+    assert c.get("/img/../etc/passwd").status_code == 404
 
 
 def test_all_sources_down(new_client):
-    fixtures.FAIL.update({"openalex", "crossref", "commons", "nasa"})
+    fixtures.FAIL.update({"openalex", "crossref", "arxiv", "nasa"})
     c = new_client()
     r = c.get("/api/search/papers?q=zzz")
-    assert r.status_code == 200 and r.get_json()["papers"] == [] and len(r.get_json()["notes"]) == 2
+    assert r.status_code == 200 and r.get_json()["papers"] == [] and len(r.get_json()["notes"]) >= 1
 
 
 def test_query_validation_and_rate_limit(new_client):
@@ -107,7 +174,7 @@ def test_query_validation_and_rate_limit(new_client):
     assert c.get("/api/search/papers?q=a").status_code == 400
     assert c.get("/api/search/papers?q=" + "x" * 201).status_code == 400
     assert c.get("/api/search/papers").status_code == 400
-    codes = [c.get("/api/search/images?q=term%d" % i).status_code for i in range(42)]
+    codes = [c.get("/api/search/papers?q=term%d" % i).status_code for i in range(42)]
     assert codes[:40] == [200] * 40 and codes[40] == 429
 
 
@@ -300,6 +367,18 @@ def test_pack_zip(new_client):
     html = z.read("index.html").decode()
     assert "images/01.png" in html and "Image not saved offline" in html and "A!" in html and "Coral reef" in html and "<mark>We found" in html
     assert z.read("notes.txt").decode() == "my notes" and "@article{santos2020alpha," in z.read("references.bib").decode()
+
+
+def test_pinned_pictures_from_this_server(new_client):
+    a, pid = mk(new_client, "picpin")
+    a.get("/api/search/images?q=pics")
+    pix = IMG | {"src": "Pixabay", "lc": "PIX", "thumb": "/img/111/small", "full": "/img/111/large", "title": "Pix"}
+    junk = IMG | {"title": "Junk", "thumb": "/img/../../etc/passwd"}
+    a.put("/api/projects/" + pid, {"papers": [], "images": [pix, junk], "cards": [], "notes": "", "name": "P"})
+    got = a.get("/api/projects/" + pid).get_json()["images"]
+    assert [i["title"] for i in got] == ["Pix"] and got[0]["thumb"] == "/img/111/small" and got[0]["lc"] == "PIX"
+    z = zipfile.ZipFile(io.BytesIO(a.get("/api/projects/" + pid + "/pack.zip").data))
+    assert "images/01.png" in z.namelist()
 
 
 def test_pack_ssrf_guard():

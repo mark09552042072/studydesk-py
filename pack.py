@@ -10,6 +10,7 @@ import requests
 from flask import render_template
 
 import cite as C
+import pics
 import highlight as H
 
 MAX_IMAGES = 30
@@ -60,7 +61,8 @@ def build(project, fetch=None):
                           "sents": [(s, i in keys) for i, s in enumerate(ss)]})
     images, total, skipped = [], 0, 0
     for n, im in enumerate(project["images"][:MAX_IMAGES], 1):
-        got = fetch(im.get("thumb") or "")
+        thumb = im.get("thumb") or ""
+        got = pics.local_picture(thumb) if thumb.startswith("/img/") else fetch(thumb)
         if got and total + len(got[0]) <= MAX_TOTAL_BYTES:
             total += len(got[0])
             fn = "images/%02d.%s" % (n, got[1])

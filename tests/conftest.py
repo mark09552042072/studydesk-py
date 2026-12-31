@@ -22,6 +22,16 @@ def ctx(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(upstream, "get_json", lambda url, params=None: fake_get_json(calls, url, params))
     monkeypatch.setattr(pack, "fetch_image", fake_fetch_image)
+    import pics, sturch.core, sturch.engine, fixtures
+    monkeypatch.setattr(sturch.core, "requests", fixtures.fake_requests())
+    monkeypatch.setattr(sturch.core, "_arxiv_wait", lambda: True)
+    monkeypatch.setattr(pics, "_http_get", fixtures.fake_http_get)
+    monkeypatch.setattr(pics, "CACHE_DIR", str(tmp_path / "pics"))
+    monkeypatch.setenv("PIXABAY_API_KEY", "test-key")
+    monkeypatch.setattr(pics.time, "sleep", lambda s: None)
+    fixtures.FAIL.clear(); fixtures.SENT.clear()
+    for d in (sturch.engine._SRC_CACHE, sturch.core._AX_CACHE, pics._cache, pics._info):
+        d.clear()
     a = appmod.create_app()
     a.config["TESTING"] = True
     a.calls = calls

@@ -70,3 +70,68 @@ def fake_fetch_image(url):
     if not pack.host_allowed(url):
         return None
     return PNG, "png"
+
+
+# ---- Sturch search + PicFinder pictures (plain `requests` calls) ----
+import types  # noqa: E402
+
+ARXIV_XML = """<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/2101.00001</id>
+<title>Coral bleaching detected from satellites</title><summary>Coral reefs are declining worldwide. We found that bleaching events increased significantly after 2015. The results suggest that warming is the main cause. Further work is needed.</summary>
+<published>2021-01-02T00:00:00Z</published><author><name>Ana Cruz</name></author><link href="http://arxiv.org/abs/2101.00001" rel="alternate" type="text/html"/></entry></feed>"""
+PIXABAY = {"totalHits": 40, "hits": [
+    {"id": 111, "tags": "coral, reef, sea", "user": "Pixa Fan", "pageURL": "https://pixabay.com/photos/coral-111/", "webformatURL": "https://pixabay.com/get/a_640.jpg",
+     "largeImageURL": "https://pixabay.com/get/a_1280.jpg", "previewURL": "https://cdn.pixabay.com/a_150.jpg", "imageWidth": 4000, "imageHeight": 3000, "type": "photo"},
+    {"id": 222, "tags": "diagram, plant", "user": "Drawer", "pageURL": "https://pixabay.com/vectors/plant-222/", "webformatURL": "https://pixabay.com/get/b_640.png",
+     "largeImageURL": "https://pixabay.com/get/b_1280.png", "previewURL": "https://cdn.pixabay.com/b_150.png", "imageWidth": 1000, "imageHeight": 2000, "type": "vector"}]}
+OPENVERSE = {"page_count": 3, "result_count": 50, "results": [
+    {"id": "11111111-2222-3333-4444-555555555555", "title": "Reef map", "creator": "Jo Map", "foreign_landing_url": "https://example.org/reef", "license": "by-sa",
+     "license_version": "4.0", "width": 800, "height": 600, "category": "illustration"},
+    {"id": "aaaaaaaa-2222-3333-4444-555555555555", "title": "Old chart", "creator": "", "foreign_landing_url": "https://example.org/chart", "license": "cc0", "width": 500, "height": 500}]}
+SENT = []
+
+
+class FakeResp:
+    def __init__(self, data=None, text="", status=200, content=b"", ctype="application/json"):
+        self._d, self.text, self.status_code, self.ok = data, text, status, status < 400
+        self._c, self.headers = content, {"Content-Type": ctype}
+
+    def json(self):
+        return self._d
+
+    def iter_content(self, n):
+        yield self._c
+
+
+def fake_http_get(url, params=None, headers=None, timeout=10, stream=False):
+    SENT.append((url, dict(params or {})))
+    if "pixabay.com/api" in url:
+        if "pixabay" in FAIL:
+            raise RuntimeError("down")
+        return FakeResp(PIXABAY)
+    if "api.openverse.org" in url and "/thumb/" in url:
+        return FakeResp(content=PNG, ctype="image/png")
+    if "api.openverse.org" in url:
+        if "openverse" in FAIL:
+            raise RuntimeError("down")
+        return FakeResp(OPENVERSE)
+    if "pixabay.com/get" in url:
+        return FakeResp(content=PNG, ctype="image/png")
+    if "api.openalex.org" in url:
+        if "openalex" in FAIL:
+            raise RuntimeError("down")
+        res = [dict(w, title=w["display_name"], biblio={}) for w in OA["results"]]
+        return FakeResp({"results": res, "meta": {"count": 321}})
+    if "api.crossref.org" in url:
+        if "crossref" in FAIL:
+            raise RuntimeError("down")
+        return FakeResp(CR)
+    if "arxiv.org" in url:
+        if "arxiv" in FAIL:
+            raise RuntimeError("down")
+        return FakeResp(text=ARXIV_XML)
+    raise AssertionError("unexpected url " + url)
+
+
+def fake_requests():
+    """A stand-in for the `requests` module inside sturch.core."""
+    return types.SimpleNamespace(get=lambda url, params=None, timeout=10, headers=None: fake_http_get(url, params, headers, timeout))

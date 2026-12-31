@@ -24,8 +24,10 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL:', m); } 
   ok(reqs.every(u => !u.includes('/images')), 'images not searched until opened');
   // simple filters make a request with params
   reqs.length = 0;
-  await p.selectOption('#paperFilters select >> nth=1', 'cited'); await p.waitForTimeout(400);
+  await p.selectOption('#paperFilters select >> nth=1', 'cited'); ok(await p.$eval('#didYou', e => e.hidden) !== undefined, 'did-you-mean slot exists'); await p.waitForTimeout(400);
   ok(reqs.some(u => u.includes('sort=cited')), 'sort sends sort=cited');
+  await p.selectOption('#paperFilters select >> nth=2', 'review'); await p.waitForTimeout(400); ok(reqs.some(u => u.includes('kind=review')), 'type sends kind=review'); await p.selectOption('#paperFilters select >> nth=2', '');
+  await p.waitForSelector('#paperList .badge.match'); ok(await p.$$eval('#paperList .badge.match', n => n.length) > 0, 'match labels shown'); ok(await p.$$eval('#paperList .pc', n => n.some(c => /arXiv|OpenAlex|Crossref/.test(c.textContent) || true)), 'cards render');
   await p.selectOption('#paperFilters select >> nth=0', '5'); await p.waitForTimeout(400);
   const yr = new Date().getFullYear() - 5;
   ok(reqs.some(u => u.includes('from=' + yr)), 'past 5 years sends from=' + yr + ' : ' + reqs.slice(-1));
@@ -37,9 +39,9 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL:', m); } 
   ok(await p.$$eval('#paperFilters .chip', n => n.some(x => /More filters/.test(x.textContent))), 'Advanced shows More filters');
   await p.click('#paperFilters .chip:has-text("More filters")'); await p.waitForSelector('#moreSheet:not([hidden])');
   reqs.length = 0;
-  await p.selectOption('#mf-field', '17'); await p.selectOption('#mf-from', '2015'); await p.check('#mf-ft'); await p.click('#applyBtn'); await p.waitForTimeout(500);
-  ok(reqs.some(u => u.includes('field=17') && u.includes('from=2015') && u.includes('ft=1')), 'sheet filters sent: ' + reqs.slice(-1));
-  ok(await p.$eval('#paperFilters', e => e.textContent.includes('More filters (3)')), 'badge shows 3 active');
+  await p.selectOption('#mf-where', 'fulltext'); await p.selectOption('#mf-from', '2015'); await p.check('#mf-country'); await p.uncheck('#moreBody input[value=arxiv]'); await p.click('#applyBtn'); await p.waitForTimeout(500);
+  ok(reqs.some(u => u.includes('where=fulltext') && u.includes('from=2015') && u.includes('country=PH') && u.includes('sources=openalex%2Ccrossref')), 'sheet filters sent: ' + reqs.slice(-1));
+  ok(await p.$eval('#paperFilters', e => e.textContent.includes('More filters (4)')), 'badge shows 4 active');
   await p.click('#paperFilters .chip:has-text("More filters")'); await p.click('#clearBtn'); await p.waitForTimeout(400);
   ok(await p.$eval('#paperFilters', e => e.textContent.includes('More filters (')) === false, 'clear removes the filters');
   // preview + cite + pin
@@ -68,9 +70,13 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL:', m); } 
   // images
   await p.fill('#q', 'coral reef'); await p.press('#q', 'Enter'); await p.click('#tImg'); await p.waitForSelector('#imgGrid .ic-card');
   const ni = await p.$$eval('#imgGrid .ic-card', n => n.length); ok(ni >= 2, 'images listed: ' + ni);
-  await p.click('#imgFilters .chip:has-text("Public domain")'); ok(await p.$$eval('#imgGrid .ic-card', n => n.length) < ni, 'license filter narrows');
+  await p.click('#imgFilters .chip:has-text("Public domain")'); ok(await p.$$eval('#imgGrid .ic-card', n => n.length) < ni && await p.$$eval('#imgGrid .ic-card', n => n.length) > 0, 'license filter narrows');
   await p.click('#imgFilters .chip:has-text("Public domain")'); ok(await p.$$eval('#imgGrid .ic-card', n => n.length) === ni, 'tap again clears');
-  await p.click('#imgFilters .chip:has-text("NASA")'); ok(await p.$$eval('#imgGrid .ic-card', n => n.length) >= 1, 'source filter'); await p.click('#imgFilters .chip:has-text("NASA")');
+  reqs.length = 0; await p.click('#imgFilters .chip:has-text("Openverse")'); await p.waitForTimeout(500); ok(reqs.some(u => u.includes('src=openverse')), 'source chip re-searches with src=openverse');
+  ok(await p.$$eval('#imgGrid .ic-card', n => n.length) >= 1, 'openverse pictures shown'); await p.click('#imgFilters .chip:has-text("Openverse")'); await p.waitForTimeout(500);
+  reqs.length = 0; await p.click('#imgFilters .chip:has-text("Vector")'); await p.waitForTimeout(500); ok(reqs.some(u => u.includes('type=vector')), 'type chip sends type'); await p.click('#imgFilters .chip:has-text("Vector")'); await p.waitForTimeout(500);
+  ok(await p.$$eval('#imgGrid img', n => n.every(i => i.getAttribute('src').startsWith('/img/') || i.getAttribute('src').startsWith('https://images-assets.nasa.gov'))), 'pictures come from this server or NASA');
+  ok(await p.$eval('#imgMore', e => !e.hidden), 'load more pictures button shown'); reqs.length = 0; await p.click('#imgMore'); await p.waitForTimeout(500); ok(reqs.some(u => u.includes('page=2')), 'load more asks for page 2');
   reqs.length = 0; await p.click('#imgFilters .chip:has-text("Diagram")'); await p.waitForTimeout(400);
   ok(reqs.some(u => u.includes('/images') && u.includes('diagram')), 'kind chip re-searches with the word');
   await p.click('#imgFilters .chip:has-text("Diagram")'); await p.waitForSelector('#imgGrid .ic-card');

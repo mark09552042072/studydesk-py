@@ -27,7 +27,7 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL:', m); } 
   ok(!(await vis('#authBtn')) && !(await vis('#tabHist')), 'workspace: no login button, no history tab');
   ok(await p.$eval('#saveState', e => e.textContent) === 'Saved in this browser only', 'workspace says saved in this browser');
   await p.fill('#q', 'coral bleaching'); await p.click('#sform button[type=submit]');
-  await p.waitForSelector('#paperList .card'); ok(await p.$$eval('#paperList .card', n => n.length) === 3, 'search works without an account');
+  await p.waitForSelector('#paperList .card'); ok(await p.$$eval('#paperList .card', n => n.length) === 4, 'search works without an account');
   await p.click('#paperList .card h3 button >> nth=0'); await p.click('text=📌 Pin');
   await p.goto(BASE + '/home'); await p.waitForFunction(() => document.getElementById('pinPapers').textContent !== 'Loading…');
   ok(await p.$eval('#nPapers', e => e.textContent) === '1', 'pin shows on the home page');
