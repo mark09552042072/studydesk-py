@@ -48,6 +48,9 @@ def fake_get_json(calls, url, params=None):
             return {"results": [w for w in REFS if w["id"].rsplit("/", 1)[1] in ids]}
         return OA
     if "api.crossref.org" in url:
+        valid = {"abstract", "URL", "DOI", "title", "author", "published", "container-title", "is-referenced-by-count", "license", "volume", "issue", "page", "type", "publisher", "editor"}
+        if any(x not in valid for x in str((params or {}).get("select", "")).split(",") if x):
+            return FakeResp({"status": "failed"}, status=400)      # like the real Crossref
         if "crossref" in FAIL:
             raise RuntimeError("down")
         return CR
@@ -122,6 +125,9 @@ def fake_http_get(url, params=None, headers=None, timeout=10, stream=False):
         res = [dict(w, title=w["display_name"], biblio={}) for w in OA["results"]]
         return FakeResp({"results": res, "meta": {"count": 321}})
     if "api.crossref.org" in url:
+        valid = {"abstract", "URL", "DOI", "title", "author", "published", "container-title", "is-referenced-by-count", "license", "volume", "issue", "page", "type", "publisher", "editor"}
+        if any(x not in valid for x in str((params or {}).get("select", "")).split(",") if x):
+            return FakeResp({"status": "failed"}, status=400)      # like the real Crossref
         if "crossref" in FAIL:
             raise RuntimeError("down")
         return FakeResp(CR)

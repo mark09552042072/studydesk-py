@@ -250,7 +250,7 @@
     var c = el("div", "ic-card"), ph = el("button", "ph"); ph.type = "button"; ph.setAttribute("aria-label", "Preview " + im.title);
     var img = el("img"); img.src = SD.safeUrl(im.thumb); img.alt = im.title; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
     img.addEventListener("load", function () { if (!im.w) { im.w = img.naturalWidth; im.h = img.naturalHeight; if (imf.ori) renderImages(); } });
-    var lb = el("span", "lb"); lb.append(ic("copyright"), document.createTextNode(im.lc === "other" ? "License" : im.lc === "PIX" ? "Pixabay" : im.lc)); ph.append(img, lb);
+    var lb = el("span", "lb"); lb.append(ic("copyright"), document.createTextNode(im.lc === "other" ? "License" : im.lc === "PIX" ? "Pixabay" : im.lc)); ph.append(img, lb); if (/^\/img\//.test(im.thumb)) SD.imgRetry(img, ph);
     ph.addEventListener("click", function () { openImage(im); });
     c.append(ph, el("b", "", im.title), el("small", "", (im.creator && im.creator !== "Unknown" ? "Photo: " + im.creator : "Credit: " + im.src)), pinButton("images", im, sameImage, null));
     return c;

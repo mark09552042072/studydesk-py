@@ -66,3 +66,6 @@
 .pc .why,.why{grid-column:1/-1;margin:2px 0 0;font-size:.84rem;color:var(--muted)}
 .didyou{margin:6px 2px;font-size:.95rem}
 .linkbtn{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--accent);text-decoration:underline;cursor:pointer}
+
+.ic-card .ph.failed img{opacity:0}
+.ic-card .ph.failed::after{content:"Could not load. Tap to retry";position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:10px;font-weight:700;font-size:.9rem;color:var(--ink)}

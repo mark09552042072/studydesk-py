@@ -126,3 +126,8 @@ node tests/e2e_nologin.js                  # 10 checks with login switched off (
 
 ## My Library (new)
 `/library`: pinned papers (open, cite in 4 styles, remove), pinned images (credit line, remove) and projects kept in this browser (new, use, rename, delete). Checked by `tests/e2e_library.js` (27 checks). The bottom bar's My Library now opens this page; the full Workspace stays at `/workspace`.
+
+### Fixes after first live check
+- Crossref answered error 400 because the request asked for a field (`edition-number`) it does not have; removed. The test double now rejects unknown fields too.
+- Pictures from this server retry twice quietly, then show "Could not load. Tap to retry"; at most 4 download at once.
+- OpenAlex needs `OPENALEX_API_KEY` in Render's Environment tab (same variable Sturch uses) or it answers "busy".

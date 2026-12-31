@@ -45,6 +45,7 @@ _pb_calls, _ov_calls = deque(), deque()
 _ov_token = {"value": "", "exp": 0}
 _ov_gate = threading.Lock()
 _ov_state = {"last": 0.0, "waiting": 0}
+_dl_slots = threading.BoundedSemaphore(4)      # at most 4 pictures downloading at once (small free server)
 
 
 class ApiError(Exception):
@@ -312,6 +313,17 @@ def get_info(pid):
 
 def _download(url, params=None, headers=None):
     """(bytes, mime). Used for Pixabay and Openverse pictures only; the hosts are fixed by the callers."""
+    for attempt in (0, 1):                       # one quiet retry: busy servers often answer the second time
+        try:
+            with _dl_slots:
+                return _download_once(url, params, headers)
+        except ApiError as e:
+            if attempt or e.status in (404, 429):
+                raise
+            time.sleep(0.8)
+
+
+def _download_once(url, params, headers):
     try:
         r = _http_get(url, params, headers, 20, True)
         if r.status_code == 429:

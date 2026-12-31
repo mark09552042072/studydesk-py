@@ -9,6 +9,19 @@
     var s = document.createElementNS(NS, "svg"); s.setAttribute("class", "ic" + (cls ? " " + cls : "")); s.setAttribute("aria-hidden", "true");
     var u = document.createElementNS(NS, "use"); u.setAttribute("href", "#i-" + name); s.appendChild(u); return s;
   }
+  /* Pictures from our own server can fail while the picture site is busy: retry quietly twice, then show "Tap to retry". */
+  function imgRetry(img, holder, onFail) {
+    var base = img.getAttribute("src"), tries = 0, failed = false;
+    img.addEventListener("error", function () {
+      if (tries < 2) { tries++; setTimeout(function () { img.src = base + "?r=" + tries; }, 1200 * tries); return; }
+      failed = true; holder.classList.add("failed"); if (onFail) onFail();
+    });
+    img.addEventListener("load", function () { failed = false; holder.classList.remove("failed"); });
+    holder.addEventListener("click", function (e) {
+      if (!failed) return;
+      e.stopImmediatePropagation(); e.preventDefault(); tries = 0; failed = false; holder.classList.remove("failed"); img.src = base + "?r=x" + Date.now();
+    }, true);
+  }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function api(method, path, body, csrf) {
@@ -91,5 +104,5 @@
     $("logoutBtn").addEventListener("click", function () { api("POST", "/api/logout", null, m.csrf).then(function () { location.reload(); }, function () { location.reload(); }); });
   });
 
-  window.SD = { $: $, el: el, ic: ic, lsGet: lsGet, lsSet: lsSet, api: api, safeUrl: safeUrl, ago: ago, me: me, openSheet: openS, closeSheet: closeS };
+  window.SD = {imgRetry: imgRetry,  $: $, el: el, ic: ic, lsGet: lsGet, lsSet: lsSet, api: api, safeUrl: safeUrl, ago: ago, me: me, openSheet: openS, closeSheet: closeS };
 })();

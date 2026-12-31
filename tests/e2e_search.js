@@ -89,6 +89,15 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL:', m); } 
   await p.goto(BASE + '/home'); await p.waitForFunction(() => document.getElementById('pinPapers').textContent !== 'Loading…');
   ok(await p.$eval('#nPapers', e => e.textContent) === '1' && await p.$eval('#nImages', e => e.textContent) === '1', 'pins appear on home');
   ok(p.errs.length === 0, 'no page errors: ' + p.errs.join(' ; '));
+  // a picture that fails: quiet retries, then a "tap to retry" tile that works
+  { const r = await mk(390); let n = 0, allow = false;
+    await r.route('**/img/111/small*', route => { n++; if (allow) route.continue(); else route.abort(); });
+    await r.goto(BASE + '/search?q=retry&tab=images'); await r.waitForSelector('#imgGrid .ic-card');
+    await r.waitForSelector('#imgGrid .ph.failed', { timeout: 8000 }); ok(n >= 3, 'failed picture was tried again quietly: ' + n);
+    ok(await r.$$eval('#imageSheet:not([hidden])', x => x.length) === 0, 'sheet closed');
+    allow = true; await r.click('#imgGrid .ph.failed'); await r.waitForTimeout(600);
+    ok(await r.$$eval('#imgGrid .ph.failed', x => x.length) === 0, 'tap to retry loads the picture');
+    ok(await r.$$eval('#imageSheet:not([hidden])', x => x.length) === 0, 'retry tap did not open the preview'); }
   // phone widths and themes
   for (const w of [320, 390, 768, 1280]) {
     const q = await mk(w); await q.goto(BASE + '/search?q=coral&tab=articles'); await q.waitForSelector('#paperList .pc');

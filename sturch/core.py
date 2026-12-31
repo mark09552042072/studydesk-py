@@ -586,7 +586,7 @@ def search_crossref(query, page=1, per_page=RESULTS_PER_SOURCE,
     cr_params = {("query.title" if field == "title" else "query"): query, "rows": per_page, "offset": offset,
                  "sort": "published" if sort == "recent" else "is-referenced-by-count",
                  "order": "desc",
-                 "select": "title,author,published,container-title,DOI,is-referenced-by-count,abstract,URL,license,volume,issue,page,type,publisher,editor,edition-number"}
+                 "select": "title,author,published,container-title,DOI,is-referenced-by-count,abstract,URL,license,volume,issue,page,type,publisher,editor"}
     if loose:                                   # relevance order
         cr_params.pop("sort", None); cr_params.pop("order", None)
     flt = []
@@ -628,7 +628,7 @@ def search_crossref(query, page=1, per_page=RESULTS_PER_SOURCE,
                 "apa_reference": _build_apa(authors, year, title, journal, cr_vol, cr_issue, cr_pages, doi),
                 "apa_missing": missing, "data_source": "Crossref (crossref.org)",
                 "type": p.get("type") or "", "publisher": clean_text(p.get("publisher") or ""), "editors": cr_eds,
-                "edition": clean_text(str(p.get("edition-number") or "")),
+                "edition": "",   # Crossref has no edition-number select (it answers error 400 if asked for it)
                 "ref_warning": "Auto-generated — verify before academic use",
             })
         return results
