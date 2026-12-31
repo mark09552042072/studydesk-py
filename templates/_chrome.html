@@ -65,7 +65,7 @@
 <nav class="bnav" aria-label="Main">
   <a href="{{ url_for('home') }}"{% if active == 'home' %} aria-current="page"{% endif %}>{{ ic('home') }}<span>Home</span></a>
   <a href="{{ url_for('search_page') }}"{% if active == 'search' %} aria-current="page"{% endif %}>{{ ic('search') }}<span>Search</span></a>
-  <a href="{{ url_for('workspace') }}"{% if active == 'library' %} aria-current="page"{% endif %}>{{ ic('folder') }}<span>My Library</span></a>
+  <a href="{{ url_for('library') }}"{% if active == 'library' %} aria-current="page"{% endif %}>{{ ic('folder') }}<span>My Library</span></a>
   <button type="button" data-open="settings">{{ ic('sliders') }}<span>Settings</span></button>
 </nav>
 {% endmacro %}

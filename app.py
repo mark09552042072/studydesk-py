@@ -71,6 +71,10 @@ def create_app():
     def home():
         return render_template("home.html")
 
+    @app.get("/library")
+    def library():
+        return render_template("library.html")
+
     @app.get("/search")
     def search_page():
         return render_template("search.html")

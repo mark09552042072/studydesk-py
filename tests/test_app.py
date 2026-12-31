@@ -523,3 +523,13 @@ def test_login_can_be_switched_back_on(ctx):
     assert r.status_code in (200, 201)
     assert 'class="no-login"' not in c.get("/workspace").get_data(as_text=True)
     assert "acctLogin" in c.get("/home").get_data(as_text=True)
+
+
+def test_library_page(new_client):
+    c = new_client()
+    r = c.get("/library")
+    assert r.status_code == 200
+    h = r.get_data(as_text=True)
+    assert "library.js" in h and 'aria-current="page"' in h and "My Library" in h
+    assert 'href="/library"' in c.get("/home").get_data(as_text=True)
+    assert 'href="/library"' in c.get("/search").get_data(as_text=True)

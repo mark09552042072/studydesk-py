@@ -123,3 +123,6 @@ node tests/e2e_nologin.js                  # 10 checks with login switched off (
 - **Articles** use the same search code as Sturch (`sturch/`: `core.py` sources, `engine.py` filters and ranking, `searchhelp.py` synonyms and operators, `searchplus.py` match labels, `service.py` the search flow). OpenAlex + arXiv + Crossref, "exact phrase", `a OR b`, `-word`, `intitle:`, `author:`, Strong/Partial/Weak match labels. Smart search is left out. Like Sturch, abstracts are shown only when the source allows it (arXiv and openly licensed papers), so some papers show no abstract.
 - **Pictures** use the same code as PicFinder (`pics.py`): Pixabay (needs `PIXABAY_API_KEY`), Openverse, plus NASA. Pixabay and Openverse pictures are downloaded once and served from this site (`/img/<id>/<size>`), kept 24 hours, never hot-linked. Wikimedia Commons is no longer used.
 - Tests use fake services only (`tests/fixtures.py`). Nothing has been checked against the live services from the build machine.
+
+## My Library (new)
+`/library`: pinned papers (open, cite in 4 styles, remove), pinned images (credit line, remove) and projects kept in this browser (new, use, rename, delete). Checked by `tests/e2e_library.js` (27 checks). The bottom bar's My Library now opens this page; the full Workspace stays at `/workspace`.

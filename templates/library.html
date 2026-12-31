@@ -1,0 +1,66 @@
+{% import "_chrome.html" as c with context %}<!doctype html>
+<html lang="en" data-palette="paper" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Library: StudyDesk</title>
+<meta name="theme-color" content="#f8f2e4">
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='ui.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='search.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='library.css') }}">
+</head>
+<body>
+{{ c.sprite() }}
+<div class="app">
+  {{ c.deco() }}
+  {{ c.top(back=True) }}
+  <main class="inner">
+    <h1 class="pagetitle">My Library</h1>
+    <p class="sub" id="projLine"></p>
+
+    <div class="tabs3" role="group" aria-label="Library sections">
+      <button type="button" id="lPapers" aria-pressed="true">{{ c.ic('doc') }}Papers <em id="nP">0</em></button>
+      <button type="button" id="lImages" aria-pressed="false">{{ c.ic('image') }}Images <em id="nI">0</em></button>
+      <button type="button" id="lProjects" aria-pressed="false">{{ c.ic('folder') }}Projects</button>
+    </div>
+
+    <section id="secPapers" aria-label="Pinned papers"><div id="paperList"></div></section>
+    <section id="secImages" aria-label="Pinned images" hidden><div class="igrid" id="imgGrid"></div></section>
+    <section id="secProjects" aria-label="Projects" hidden>
+      <div id="projList"></div>
+      <button class="btn block" type="button" id="newProj">{{ c.ic('folder') }}New project</button>
+    </section>
+
+    <div class="status" id="lStatus" hidden></div>
+    <a class="btn block wsbtn" href="{{ url_for('workspace') }}">{{ c.ic('grid') }}Open the full Workspace (graph, review boxes, bibliography, project pack)</a>
+  </main>
+</div>
+
+{{ c.bnav('library') }}
+
+<div class="sheet" id="paperSheet" role="dialog" aria-modal="true" aria-labelledby="paperSheetTitle" hidden>
+  <div class="grab"></div>
+  <div class="sh">{{ c.ic('doc') }}<h2 id="paperSheetTitle">Paper</h2><button type="button" class="xbtn" data-close aria-label="Close">{{ c.ic('x') }}</button></div>
+  <div id="paperSheetBody"></div>
+</div>
+<div class="sheet" id="imageSheet" role="dialog" aria-modal="true" aria-labelledby="imageSheetTitle" hidden>
+  <div class="grab"></div>
+  <div class="sh">{{ c.ic('image') }}<h2 id="imageSheetTitle">Image</h2><button type="button" class="xbtn" data-close aria-label="Close">{{ c.ic('x') }}</button></div>
+  <div id="imageSheetBody"></div>
+</div>
+<div class="sheet" id="nameSheet" role="dialog" aria-modal="true" aria-labelledby="nameTitle" hidden>
+  <div class="grab"></div>
+  <div class="sh">{{ c.ic('folder') }}<h2 id="nameTitle">Project name</h2><button type="button" class="xbtn" data-close aria-label="Close">{{ c.ic('x') }}</button></div>
+  <form id="nameForm" autocomplete="off">
+    <div class="fld"><label class="t" for="nameIn">Name</label><input id="nameIn" maxlength="60" required></div>
+    <button class="btn primary block" type="submit">Save</button>
+  </form>
+</div>
+
+{{ c.settings() }}
+<script src="{{ url_for('static', filename='ui.js') }}"></script>
+<script src="{{ url_for('static', filename='citefmt.js') }}"></script>
+<script src="{{ url_for('static', filename='library.js') }}"></script>
+</body>
+</html>
